@@ -1392,13 +1392,10 @@ async function createAndAddTeam() {
     modalLoading.value = true;
     modalError.value = "";
     try {
-        const res = await teamApi.addTeam({
+        await teamApi.addTeam({
             name: newTeam.value.name,
             logo: newTeam.value.logo,
-        });
-        const createdTeam = res.data;
-        await eventApi.addTeamToEvent(selectedEventId.value, {
-            teamId: createdTeam.id,
+            eventId: selectedEventId.value,
         });
         // Refresh the allTeams list
         const allRes = await teamApi.getTeams();
@@ -1406,8 +1403,9 @@ async function createAndAddTeam() {
         showAddTeam.value = false;
         newTeam.value = { name: "", logo: "" };
         await reloadCurrentEvent();
-    } catch {
-        modalError.value = "Failed to create and add team.";
+    } catch (e: any) {
+        modalError.value =
+            e?.response?.data?.message ?? "Failed to create and add team.";
     } finally {
         modalLoading.value = false;
     }
@@ -1458,6 +1456,7 @@ async function addExistingTeamsToEvent() {
 
 //  Team Detail Modal
 async function openTeamDetail(team: any) {
+    if (!selectedEventId.value) return;
     selectedTeam.value = team;
     teamPlayers.value = [];
     playerSearchQuery.value = "";
@@ -1466,11 +1465,14 @@ async function openTeamDetail(team: any) {
     teamPlayersLoading.value = true;
     showTeamDetail.value = true;
     try {
-        const res = await teamApi.getPlayersOnTeam(team.id);
-        // API docs say Array<>, but it returns a single TeamWithPlayersDto
-        teamPlayers.value = (res.data as any).players ?? [];
-    } catch {
-        teamPlayers.value = [];
+        const res = await teamApi.getPlayersOnTeam(
+            team.id,
+            selectedEventId.value,
+        );
+        teamPlayers.value = res.data.players;
+    } catch (e: any) {
+        modalError.value =
+            e?.response?.data?.message ?? "Failed to load players.";
     } finally {
         teamPlayersLoading.value = false;
     }
@@ -1478,7 +1480,7 @@ async function openTeamDetail(team: any) {
 
 //  Add Player to Team
 async function addPlayerToTeam(player: any) {
-    if (!selectedTeam.value) return;
+    if (!selectedTeam.value || !selectedEventId.value) return;
     playerSearchQuery.value = "";
     playerDropdownOpen.value = false;
     modalLoading.value = true;
@@ -1486,10 +1488,12 @@ async function addPlayerToTeam(player: any) {
     try {
         await teamApi.addPlayerToTeam(selectedTeam.value.id, {
             playerId: player.id,
-        } as any);
+            eventId: selectedEventId.value,
+        });
         teamPlayers.value.push(player);
-    } catch {
-        modalError.value = "Failed to add player to team.";
+    } catch (e: any) {
+        modalError.value =
+            e?.response?.data?.message ?? "Failed to add player to team.";
     } finally {
         modalLoading.value = false;
     }
@@ -1497,16 +1501,21 @@ async function addPlayerToTeam(player: any) {
 
 //  Remove Player from Team
 async function removePlayerFromTeam(player: any) {
-    if (!selectedTeam.value) return;
+    if (!selectedTeam.value || !selectedEventId.value) return;
     modalLoading.value = true;
     modalError.value = "";
     try {
-        await teamApi.removePlayerFromTeam(selectedTeam.value.id, player.id);
+        await teamApi.removePlayerFromTeam(
+            selectedTeam.value.id,
+            player.id,
+            selectedEventId.value,
+        );
         teamPlayers.value = teamPlayers.value.filter(
             (p: any) => p.id !== player.id,
         );
-    } catch {
-        modalError.value = "Failed to remove player from team.";
+    } catch (e: any) {
+        modalError.value =
+            e?.response?.data?.message ?? "Failed to remove player from team.";
     } finally {
         modalLoading.value = false;
     }
@@ -1677,8 +1686,9 @@ async function submitPatchTeam() {
         if (idx >= 0) Object.assign(allTeams.value[idx], payload);
 
         showPatchTeam.value = false;
-    } catch {
-        modalError.value = "Failed to update team.";
+    } catch (e: any) {
+        modalError.value =
+            e?.response?.data?.message ?? "Failed to update team.";
     } finally {
         modalLoading.value = false;
     }
