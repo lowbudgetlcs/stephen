@@ -8,7 +8,11 @@
 
             <p v-if="loading" class="status">Loading player...</p>
             <template v-else-if="player">
-                <form class="rename-row" @submit.prevent="rename">
+                <form
+                    v-if="hasScope(Scope.PlayersWrite)"
+                    class="rename-row"
+                    @submit.prevent="rename"
+                >
                     <input
                         v-model="nameDraft"
                         aria-label="Player name"
@@ -59,7 +63,11 @@
                                     }}</span>
                                 </span>
                                 <button
-                                    v-if="h.joinedAt && !h.leftAt"
+                                    v-if="
+                                        h.joinedAt &&
+                                        !h.leftAt &&
+                                        hasScope(Scope.TeamsWrite)
+                                    "
                                     class="remove-btn"
                                     :disabled="busy"
                                     @click="removeFromTeam(h)"
@@ -83,6 +91,7 @@
                             account.riotPuuid
                         }}</code>
                         <button
+                            v-if="hasScope(Scope.PlayersWrite)"
                             class="remove-btn"
                             :disabled="busy"
                             @click="unlinkAccount(account)"
@@ -93,7 +102,11 @@
                 </div>
                 <p v-else class="empty">No linked accounts.</p>
 
-                <form class="link-account-row" @submit.prevent="linkAccount">
+                <form
+                    v-if="hasScope(Scope.PlayersWrite)"
+                    class="link-account-row"
+                    @submit.prevent="linkAccount"
+                >
                     <input
                         v-model="newPuuid"
                         placeholder="Riot PUUID (78 chars)"
@@ -121,11 +134,15 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import { accountApi, playerApi, teamApi } from "../api";
-import type {
-    HistoryEntryDto,
-    PlayerDto,
-    RiotAccountDto,
+import { useAuth } from "../composables/useAuth";
+import {
+    Scope,
+    type HistoryEntryDto,
+    type PlayerDto,
+    type RiotAccountDto,
 } from "../dennysClient/api";
+
+const { hasScope } = useAuth();
 
 const props = defineProps<{ playerId: number }>();
 // `changed` fires after any edit so the opener can refresh its own list.
