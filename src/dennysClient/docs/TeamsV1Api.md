@@ -68,9 +68,9 @@ const { status, data } = await apiInstance.addPlayerToTeam(
 |**400** | &#x60;eventId&#x60; is missing or not a number |  -  |
 |**404** | Team or player not found, or the team is not in the event |  -  |
 |**409** | Invalid resource state  Possible reasons: - &#x60;ALREADY_ROSTERED&#x60;: the player is on a roster in this event group. Remove them from it first. - &#x60;RETURNING_PLAYER&#x60;: the player left this team for another one earlier in this event group.  |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -127,9 +127,9 @@ const { status, data } = await apiInstance.addTeam(
 |**404** | Event not found |  -  |
 |**409** | Another team already has this name, ignoring case |  -  |
 |**422** | Validation exception |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -186,9 +186,9 @@ const { status, data } = await apiInstance.getPlayersOnTeam(
 |**200** | Players on the team |  -  |
 |**400** | &#x60;eventId&#x60; is missing or not a number |  -  |
 |**404** | Team not found, or not in the event |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 |**0** | Unexpected error |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -242,9 +242,9 @@ const { status, data } = await apiInstance.getTeamById(
 |-------------|-------------|------------------|
 |**200** | Team found |  -  |
 |**404** | Team not found |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 |**0** | Unexpected error |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -298,9 +298,9 @@ const { status, data } = await apiInstance.getTeamHistory(
 |-------------|-------------|------------------|
 |**200** | The team\&#39;s history, newest event first |  -  |
 |**404** | Team not found |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -352,9 +352,9 @@ const { status, data } = await apiInstance.getTeams(
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 |**200** | List of teams |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 |**0** | Unexpected error |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -414,9 +414,9 @@ const { status, data } = await apiInstance.patchTeam(
 |**400** | Invalid input |  -  |
 |**404** | Team not found |  -  |
 |**409** | Another team already has this name, ignoring case |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 |**0** | Unexpected error |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -477,9 +477,9 @@ const { status, data } = await apiInstance.removePlayerFromTeam(
 |**200** | Player removed |  -  |
 |**400** | &#x60;eventId&#x60; is missing or not a number |  -  |
 |**404** | Team or player not found, or the player is not on this roster |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 

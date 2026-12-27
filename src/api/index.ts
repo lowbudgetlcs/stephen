@@ -4,6 +4,8 @@ import router from "../router";
 import { useAuth } from "../composables/useAuth";
 
 import {
+  AdminAppKeysApi,
+  AdminUsersApi,
   AuthApi,
   EventsV1Api,
   EventGroupsV1Api,
@@ -58,6 +60,13 @@ axiosInstance.interceptors.response.use(
       clearUser();
       router.push("/login");
     }
+    // An admin changed this user's roles: reload them so the page hides what
+    // dennys now refuses.
+    if (err.response?.status === 403) {
+      useAuth()
+        .loadUser()
+        .catch(() => {});
+    }
     return Promise.reject(err);
   },
 );
@@ -71,6 +80,8 @@ export function getApiErrorMessage(err: unknown, fallback: string): string {
 }
 
 export const authApi = new AuthApi(config, basePath, axiosInstance);
+export const adminUserApi = new AdminUsersApi(config, basePath, axiosInstance);
+export const adminKeyApi = new AdminAppKeysApi(config, basePath, axiosInstance);
 export const eventApi = new EventsV1Api(config, basePath, axiosInstance);
 export const eventGroupEventsApi = new EventGroupsV1Api(
   config,
