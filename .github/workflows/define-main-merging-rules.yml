@@ -7,6 +7,8 @@ on:
 
 jobs:
   check-branch:
+    # GitHub also runs this on every PR stacked above one into main.
+    if: github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - name: Check branch
