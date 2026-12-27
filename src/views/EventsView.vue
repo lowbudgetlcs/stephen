@@ -952,46 +952,44 @@
                 </template>
 
                 <!-- Add Player to Team -->
-                <template v-if="hasScope(Scope.TeamsWrite)">
-                    <h3>Add Player</h3>
-                    <div class="form-group">
-                        <div class="autocomplete-wrapper">
-                            <input
-                                v-model="playerSearchQuery"
-                                placeholder="Search players..."
-                                @focus="playerDropdownOpen = true"
-                            />
+                <h3 v-if="hasScope(Scope.TeamsWrite)">Add Player</h3>
+                <div v-if="hasScope(Scope.TeamsWrite)" class="form-group">
+                    <div class="autocomplete-wrapper">
+                        <input
+                            v-model="playerSearchQuery"
+                            placeholder="Search players..."
+                            @focus="playerDropdownOpen = true"
+                        />
+                        <div
+                            v-if="
+                                playerDropdownOpen &&
+                                (filteredAvailablePlayers.length ||
+                                    canCreatePlayer)
+                            "
+                            class="autocomplete-dropdown"
+                        >
                             <div
-                                v-if="
-                                    playerDropdownOpen &&
-                                    (filteredAvailablePlayers.length ||
-                                        canCreatePlayer)
-                                "
-                                class="autocomplete-dropdown"
+                                v-for="player in filteredAvailablePlayers"
+                                :key="player.id"
+                                class="autocomplete-item"
+                                @mousedown.prevent="addPlayerToTeam(player)"
                             >
-                                <div
-                                    v-for="player in filteredAvailablePlayers"
-                                    :key="player.id"
-                                    class="autocomplete-item"
-                                    @mousedown.prevent="addPlayerToTeam(player)"
+                                <span>{{ player.name }}</span>
+                                <span class="player-id">#{{ player.id }}</span>
+                            </div>
+                            <div
+                                v-if="canCreatePlayer"
+                                class="autocomplete-item"
+                                @mousedown.prevent="createPlayerAndAdd"
+                            >
+                                <span
+                                    >+ Create "{{ playerSearchQuery.trim() }}"
+                                    and add</span
                                 >
-                                    <span>{{ player.name }}</span>
-                                    <span class="player-id">#{{ player.id }}</span>
-                                </div>
-                                <div
-                                    v-if="canCreatePlayer"
-                                    class="autocomplete-item"
-                                    @mousedown.prevent="createPlayerAndAdd"
-                                >
-                                    <span
-                                        >+ Create "{{ playerSearchQuery.trim() }}"
-                                        and add</span
-                                    >
-                                </div>
                             </div>
                         </div>
                     </div>
-                </template>
+                </div>
 
                 <p v-if="modalError" class="error">{{ modalError }}</p>
                 <div class="modal-actions">
