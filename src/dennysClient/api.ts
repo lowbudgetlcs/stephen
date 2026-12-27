@@ -26,6 +26,10 @@ import { BASE_PATH, COLLECTION_FORMATS, BaseAPI, RequiredError, operationServerM
 export interface AccountLinkRequestDto {
     'accountId': number;
 }
+export interface ChangePasswordDto {
+    'currentPassword': string;
+    'newPassword': string;
+}
 export interface CreateEventDto {
     'name': string;
     /**
@@ -59,14 +63,6 @@ export interface CreateSeriesDto {
     'team2Id': number;
     'totalGames': number;
     'stage': string;
-}
-export interface CreateTokenDto {
-    'name': string;
-    'expiresAt': string;
-    /**
-     * Colon-delimited scope list.
-     */
-    'scopes': string;
 }
 export interface EventAddTeamDto {
     'teamId': number;
@@ -228,6 +224,16 @@ export interface HistorySeriesDto {
 }
 
 
+export interface LoginDto {
+    'username': string;
+    'password': string;
+}
+export interface MeDto {
+    'id': number;
+    'username': string;
+    'roles': Array<Role>;
+    'scopes': Array<Scope>;
+}
 export interface ModelError {
     'code': number;
     'message': string;
@@ -360,6 +366,15 @@ export interface RiotAccountDto {
     'riotPuuid': string;
     'playerId'?: number | null;
 }
+
+export const Role = {
+    Admin: 'ADMIN',
+    Organizer: 'ORGANIZER'
+} as const;
+
+export type Role = typeof Role[keyof typeof Role];
+
+
 export interface RosterMemberDto {
     'id': number;
     'name': string;
@@ -372,6 +387,25 @@ export interface RosterMemberDto {
      */
     'leftAt': string | null;
 }
+
+export const Scope = {
+    EventsRead: 'events:read',
+    EventsWrite: 'events:write',
+    TeamsRead: 'teams:read',
+    TeamsWrite: 'teams:write',
+    PlayersRead: 'players:read',
+    PlayersWrite: 'players:write',
+    SeriesRead: 'series:read',
+    SeriesWrite: 'series:write',
+    StatsRead: 'stats:read',
+    CodesWrite: 'codes:write',
+    ResultsWrite: 'results:write',
+    Admin: 'admin'
+} as const;
+
+export type Scope = typeof Scope[keyof typeof Scope];
+
+
 export interface SeriesDto {
     'id': number;
     'eventId'?: number | null;
@@ -725,19 +759,21 @@ export class AccountsV1Api extends BaseAPI {
 
 
 /**
- * AuthenticationApi - axios parameter creator
+ * AuthApi - axios parameter creator
  */
-export const AuthenticationApiAxiosParamCreator = function (configuration?: Configuration) {
+export const AuthApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * Create an API token for the currently logged-in user. The token is returned in plaintext exactly once — only its hash is stored. 
-         * @summary Issue an API token for the current user.
-         * @param {CreateTokenDto} [createTokenDto] Token parameters.
+         * Requires: a session  Checks the current password, then sets the new one (8-128 characters). Every other session of yours is signed out; this one stays signed in. Limited to 5 attempts a minute per address. 
+         * @summary Change your password
+         * @param {ChangePasswordDto} changePasswordDto 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        createToken: async (createTokenDto?: CreateTokenDto, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/createToken`;
+        changePassword: async (changePasswordDto: ChangePasswordDto, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'changePasswordDto' is not null or undefined
+            assertParamExists('changePassword', 'changePasswordDto', changePasswordDto)
+            const localVarPath = `/auth/password`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -749,62 +785,15 @@ export const AuthenticationApiAxiosParamCreator = function (configuration?: Conf
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
-            // authentication cookieAuth required
+            // authentication session required
 
             localVarHeaderParameter['Content-Type'] = 'application/json';
-            localVarHeaderParameter['Accept'] = 'text/plain,application/json';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(createTokenDto, localVarRequestOptions, configuration)
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
-         * 
-         * @summary Start a session with username/password.
-         * @param {string} username 
-         * @param {string} password 
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        login: async (username: string, password: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'username' is not null or undefined
-            assertParamExists('login', 'username', username)
-            // verify required parameter 'password' is not null or undefined
-            assertParamExists('login', 'password', password)
-            const localVarPath = `/login`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-            const localVarFormParams = new URLSearchParams();
-
-
-            if (username !== undefined) { 
-                localVarFormParams.set('username', username as any);
-            }
-
-            if (password !== undefined) { 
-                localVarFormParams.set('password', password as any);
-            }
-            localVarHeaderParameter['Content-Type'] = 'application/x-www-form-urlencoded';
             localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
             let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
             localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = localVarFormParams.toString();
+            localVarRequestOptions.data = serializeDataIfNeeded(changePasswordDto, localVarRequestOptions, configuration)
 
             return {
                 url: toPathString(localVarUrlObj),
@@ -812,13 +801,16 @@ export const AuthenticationApiAxiosParamCreator = function (configuration?: Conf
             };
         },
         /**
-         * Removes the currently active session.
-         * @summary End the current session.
+         * Requires: nothing (public)  Starts a session and sets it in the `dennys_session` cookie. The cookie is HttpOnly, so scripts never see it; the browser sends it on every later call. Limited to 5 attempts a minute per address. 
+         * @summary Sign in
+         * @param {LoginDto} loginDto 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        logout: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/logout`;
+        login: async (loginDto: LoginDto, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'loginDto' is not null or undefined
+            assertParamExists('login', 'loginDto', loginDto)
+            const localVarPath = `/auth/login`;
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -830,7 +822,71 @@ export const AuthenticationApiAxiosParamCreator = function (configuration?: Conf
             const localVarHeaderParameter = {} as any;
             const localVarQueryParameter = {} as any;
 
-            // authentication cookieAuth required
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(loginDto, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Requires: a session  Ends this session and clears its cookie. 
+         * @summary Sign out
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        logout: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/auth/logout`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication session required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Requires: a session  The signed-in user with their roles and the scopes those roles grant. 
+         * @summary Who am I
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        me: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/auth/me`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication session required
 
             localVarHeaderParameter['Accept'] = 'application/json';
 
@@ -847,127 +903,155 @@ export const AuthenticationApiAxiosParamCreator = function (configuration?: Conf
 };
 
 /**
- * AuthenticationApi - functional programming interface
+ * AuthApi - functional programming interface
  */
-export const AuthenticationApiFp = function(configuration?: Configuration) {
-    const localVarAxiosParamCreator = AuthenticationApiAxiosParamCreator(configuration)
+export const AuthApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = AuthApiAxiosParamCreator(configuration)
     return {
         /**
-         * Create an API token for the currently logged-in user. The token is returned in plaintext exactly once — only its hash is stored. 
-         * @summary Issue an API token for the current user.
-         * @param {CreateTokenDto} [createTokenDto] Token parameters.
+         * Requires: a session  Checks the current password, then sets the new one (8-128 characters). Every other session of yours is signed out; this one stays signed in. Limited to 5 attempts a minute per address. 
+         * @summary Change your password
+         * @param {ChangePasswordDto} changePasswordDto 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async createToken(createTokenDto?: CreateTokenDto, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<string>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.createToken(createTokenDto, options);
+        async changePassword(changePasswordDto: ChangePasswordDto, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.changePassword(changePasswordDto, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AuthenticationApi.createToken']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AuthApi.changePassword']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
-         * @summary Start a session with username/password.
-         * @param {string} username 
-         * @param {string} password 
+         * Requires: nothing (public)  Starts a session and sets it in the `dennys_session` cookie. The cookie is HttpOnly, so scripts never see it; the browser sends it on every later call. Limited to 5 attempts a minute per address. 
+         * @summary Sign in
+         * @param {LoginDto} loginDto 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async login(username: string, password: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.login(username, password, options);
+        async login(loginDto: LoginDto, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.login(loginDto, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AuthenticationApi.login']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AuthApi.login']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * Removes the currently active session.
-         * @summary End the current session.
+         * Requires: a session  Ends this session and clears its cookie. 
+         * @summary Sign out
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         async logout(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
             const localVarAxiosArgs = await localVarAxiosParamCreator.logout(options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['AuthenticationApi.logout']?.[localVarOperationServerIndex]?.url;
+            const localVarOperationServerBasePath = operationServerMap['AuthApi.logout']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Requires: a session  The signed-in user with their roles and the scopes those roles grant. 
+         * @summary Who am I
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async me(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<MeDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.me(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AuthApi.me']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
     }
 };
 
 /**
- * AuthenticationApi - factory interface
+ * AuthApi - factory interface
  */
-export const AuthenticationApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
-    const localVarFp = AuthenticationApiFp(configuration)
+export const AuthApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = AuthApiFp(configuration)
     return {
         /**
-         * Create an API token for the currently logged-in user. The token is returned in plaintext exactly once — only its hash is stored. 
-         * @summary Issue an API token for the current user.
-         * @param {CreateTokenDto} [createTokenDto] Token parameters.
+         * Requires: a session  Checks the current password, then sets the new one (8-128 characters). Every other session of yours is signed out; this one stays signed in. Limited to 5 attempts a minute per address. 
+         * @summary Change your password
+         * @param {ChangePasswordDto} changePasswordDto 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        createToken(createTokenDto?: CreateTokenDto, options?: RawAxiosRequestConfig): AxiosPromise<string> {
-            return localVarFp.createToken(createTokenDto, options).then((request) => request(axios, basePath));
+        changePassword(changePasswordDto: ChangePasswordDto, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.changePassword(changePasswordDto, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
-         * @summary Start a session with username/password.
-         * @param {string} username 
-         * @param {string} password 
+         * Requires: nothing (public)  Starts a session and sets it in the `dennys_session` cookie. The cookie is HttpOnly, so scripts never see it; the browser sends it on every later call. Limited to 5 attempts a minute per address. 
+         * @summary Sign in
+         * @param {LoginDto} loginDto 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        login(username: string, password: string, options?: RawAxiosRequestConfig): AxiosPromise<void> {
-            return localVarFp.login(username, password, options).then((request) => request(axios, basePath));
+        login(loginDto: LoginDto, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.login(loginDto, options).then((request) => request(axios, basePath));
         },
         /**
-         * Removes the currently active session.
-         * @summary End the current session.
+         * Requires: a session  Ends this session and clears its cookie. 
+         * @summary Sign out
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
         logout(options?: RawAxiosRequestConfig): AxiosPromise<void> {
             return localVarFp.logout(options).then((request) => request(axios, basePath));
         },
+        /**
+         * Requires: a session  The signed-in user with their roles and the scopes those roles grant. 
+         * @summary Who am I
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        me(options?: RawAxiosRequestConfig): AxiosPromise<MeDto> {
+            return localVarFp.me(options).then((request) => request(axios, basePath));
+        },
     };
 };
 
 /**
- * AuthenticationApi - object-oriented interface
+ * AuthApi - object-oriented interface
  */
-export class AuthenticationApi extends BaseAPI {
+export class AuthApi extends BaseAPI {
     /**
-     * Create an API token for the currently logged-in user. The token is returned in plaintext exactly once — only its hash is stored. 
-     * @summary Issue an API token for the current user.
-     * @param {CreateTokenDto} [createTokenDto] Token parameters.
+     * Requires: a session  Checks the current password, then sets the new one (8-128 characters). Every other session of yours is signed out; this one stays signed in. Limited to 5 attempts a minute per address. 
+     * @summary Change your password
+     * @param {ChangePasswordDto} changePasswordDto 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public createToken(createTokenDto?: CreateTokenDto, options?: RawAxiosRequestConfig) {
-        return AuthenticationApiFp(this.configuration).createToken(createTokenDto, options).then((request) => request(this.axios, this.basePath));
+    public changePassword(changePasswordDto: ChangePasswordDto, options?: RawAxiosRequestConfig) {
+        return AuthApiFp(this.configuration).changePassword(changePasswordDto, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * 
-     * @summary Start a session with username/password.
-     * @param {string} username 
-     * @param {string} password 
+     * Requires: nothing (public)  Starts a session and sets it in the `dennys_session` cookie. The cookie is HttpOnly, so scripts never see it; the browser sends it on every later call. Limited to 5 attempts a minute per address. 
+     * @summary Sign in
+     * @param {LoginDto} loginDto 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public login(username: string, password: string, options?: RawAxiosRequestConfig) {
-        return AuthenticationApiFp(this.configuration).login(username, password, options).then((request) => request(this.axios, this.basePath));
+    public login(loginDto: LoginDto, options?: RawAxiosRequestConfig) {
+        return AuthApiFp(this.configuration).login(loginDto, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * Removes the currently active session.
-     * @summary End the current session.
+     * Requires: a session  Ends this session and clears its cookie. 
+     * @summary Sign out
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
     public logout(options?: RawAxiosRequestConfig) {
-        return AuthenticationApiFp(this.configuration).logout(options).then((request) => request(this.axios, this.basePath));
+        return AuthApiFp(this.configuration).logout(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Requires: a session  The signed-in user with their roles and the scopes those roles grant. 
+     * @summary Who am I
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public me(options?: RawAxiosRequestConfig) {
+        return AuthApiFp(this.configuration).me(options).then((request) => request(this.axios, this.basePath));
     }
 }
 

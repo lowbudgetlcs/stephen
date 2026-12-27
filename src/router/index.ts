@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuth } from "../composables/useAuth";
 import NotFoundView from "../views/NotFoundView.vue";
+import { Scope } from "../dennysClient/api";
 
 const routes = [
   {
@@ -16,7 +17,7 @@ const routes = [
   {
     path: "/events",
     name: "events",
-    meta: { requiresAuth: true },
+    meta: { scope: Scope.EventsRead },
     component: () => import("../views/EventsView.vue"),
   },
   // {
@@ -29,7 +30,12 @@ const routes = [
     path: "/players",
     name: "players",
     component: () => import("../views/PlayersView.vue"),
-    meta: { requiresAuth: true },
+    meta: { scope: Scope.PlayersRead },
+  },
+  {
+    path: "/account/password",
+    name: "password",
+    component: () => import("../views/ChangePasswordView.vue"),
   },
   {
     path: "/:pathMatch(.*)*",
@@ -51,15 +57,22 @@ router.onError((err, to) => {
   }
 });
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   if (to.meta.public) return true;
 
-  const { username } = useAuth();
+  const { user, loadUser, hasScope } = useAuth();
 
-  // If no stored user, redirect to login
-  if (!username.value) {
-    return { name: "login" };
+  if (!user.value) {
+    try {
+      await loadUser();
+    } catch {
+      return { name: "login" };
+    }
   }
+
+  // The password page is the one page that needs no scope.
+  const scope = to.meta.scope as Scope | undefined;
+  if (scope && !hasScope(scope)) return { name: "password" };
 
   return true;
 });

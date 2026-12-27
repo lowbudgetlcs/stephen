@@ -11,7 +11,11 @@
                     class="search-input"
                 />
             </div>
-            <button class="action-btn" @click="openCreatePlayer">
+            <button
+                v-if="hasScope(Scope.PlayersWrite)"
+                class="action-btn"
+                @click="openCreatePlayer"
+            >
                 + New Player
             </button>
         </div>
@@ -53,6 +57,7 @@
                                     </td>
                                     <td>
                                         <button
+                                            v-if="hasScope(Scope.PlayersWrite)"
                                             class="small-btn"
                                             @click="detailPlayerId = player.id"
                                         >
@@ -122,6 +127,10 @@ import { ref, computed, onMounted } from "vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
 import PlayerDetailModal from "../components/PlayerDetailModal.vue";
 import { playerApi, getApiErrorMessage } from "../api";
+import { useAuth } from "../composables/useAuth";
+import { Scope } from "../dennysClient/api";
+
+const { hasScope } = useAuth();
 
 //  State
 const players = ref<any[]>([]);
