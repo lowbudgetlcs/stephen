@@ -1012,6 +1012,7 @@
                 this season.
             </template>
         </ConfirmModal>
+
         <!-- Patch Team Modal -->
         <div
             v-if="showPatchTeam"
