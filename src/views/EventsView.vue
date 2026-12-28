@@ -447,10 +447,15 @@
                 >
                     <div class="form-group">
                         <label>Team Name</label>
-                        <input v-model="newTeam.name" required />
+                        <input
+                            v-model="newTeam.name"
+                            :class="{
+                                'input-error': newTeamNameMatches.length > 0,
+                            }"
+                            required
+                        />
                     </div>
-                    <!-- Suggest existing teams with a matching name. Never merge
-                         automatically: the organizer picks one or creates anyway. -->
+                    <!-- Block duplicate team names and let the organizer reuse an existing match instead. -->
                     <div v-if="newTeamNameMatches.length" class="team-match">
                         <p class="hint">
                             Existing team{{
@@ -500,7 +505,9 @@
                         <button
                             type="submit"
                             class="submit-btn"
-                            :disabled="modalLoading"
+                            :disabled="
+                                modalLoading || newTeamNameMatches.length > 0
+                            "
                         >
                             {{ modalLoading ? "Creating..." : "Create & Add" }}
                         </button>
@@ -1388,7 +1395,7 @@ function openAddTeamModal() {
 
 //  Create New Team & Add to Event
 async function createAndAddTeam() {
-    if (!selectedEventId.value) return;
+    if (!selectedEventId.value || newTeamNameMatches.value.length > 0) return;
     modalLoading.value = true;
     modalError.value = "";
     try {
@@ -1404,8 +1411,12 @@ async function createAndAddTeam() {
         newTeam.value = { name: "", logo: "" };
         await reloadCurrentEvent();
     } catch (e: any) {
-        modalError.value =
-            e?.response?.data?.message ?? "Failed to create and add team.";
+        if (e?.response?.status === 409) {
+            modalError.value = `There is already a team named '${newTeam.value.name.trim()}'`;
+        } else {
+            modalError.value =
+                e?.response?.data?.message ?? "Failed to create and add team.";
+        }
     } finally {
         modalLoading.value = false;
     }
@@ -1687,8 +1698,12 @@ async function submitPatchTeam() {
 
         showPatchTeam.value = false;
     } catch (e: any) {
-        modalError.value =
-            e?.response?.data?.message ?? "Failed to update team.";
+        if (e?.response?.status === 409) {
+            modalError.value = `There is already a team named '${patchTeam.value.name.trim()}'`;
+        } else {
+            modalError.value =
+                e?.response?.data?.message ?? "Failed to update team.";
+        }
     } finally {
         modalLoading.value = false;
     }
@@ -2225,8 +2240,27 @@ h3 {
     margin-bottom: 1rem;
 }
 
+.team-match {
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+    background: #fef2f2;
+    border: 1px solid #ef4444;
+    border-radius: 6px;
+}
+
+.team-match .hint {
+    color: #b91c1c;
+    margin-top: 0;
+}
+
 .team-match .selected-team-preview {
+    background: #ffffff;
+    border-color: #fecaca;
     margin-bottom: 0.5rem;
+}
+
+.team-match .selected-team-preview:last-child {
+    margin-bottom: 0;
 }
 
 .team-match-use,
@@ -2282,6 +2316,16 @@ h3 {
     outline: none;
     border-color: #3b82f6;
     background: #ffffff;
+}
+
+.form-group input.input-error {
+    border-color: #f87171;
+    box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.25);
+}
+
+.form-group input.input-error:focus {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
 }
 
 .modal-actions {
