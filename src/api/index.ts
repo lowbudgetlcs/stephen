@@ -58,6 +58,14 @@ axiosInstance.interceptors.response.use(
   },
 );
 
+export function getApiErrorMessage(err: unknown, fallback: string): string {
+  const e = err as any;
+  if (!e?.response) {
+    return "Server unreachable";
+  }
+  return e.response.data?.message ?? fallback;
+}
+
 export const authApi = new AuthenticationApi(config, basePath, axiosInstance);
 export const eventApi = new EventsV1Api(config, basePath, axiosInstance);
 export const eventGroupEventsApi = new EventGroupsV1Api(
