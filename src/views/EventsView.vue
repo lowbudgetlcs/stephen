@@ -1651,10 +1651,14 @@ async function removeTeamFromEvent() {
         showTeamDetail.value = false;
         await reloadCurrentEvent();
     } catch (e: any) {
-        modalError.value = getApiErrorMessage(
-            e,
-            "Failed to remove team from event.",
-        );
+        if (e?.response?.status === 409) {
+            modalError.value = `'${team.name}' has series in event '${eventName}'.`;
+        } else {
+            modalError.value = getApiErrorMessage(
+                e,
+                "Failed to remove team from event.",
+            );
+        }
     } finally {
         modalLoading.value = false;
     }
