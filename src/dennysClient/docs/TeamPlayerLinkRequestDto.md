@@ -6,7 +6,6 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **playerId** | **number** |  | [default to undefined]
-**eventId** | **number** | The event whose roster the player joins | [default to undefined]
 
 ## Example
 
@@ -15,7 +14,6 @@ import { TeamPlayerLinkRequestDto } from './api';
 
 const instance: TeamPlayerLinkRequestDto = {
     playerId,
-    eventId,
 };
 ```
 
