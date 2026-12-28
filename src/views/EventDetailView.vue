@@ -73,7 +73,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { eventApi, eventSeriesApi, getApiErrorMessage } from "../api";
+import { eventApi, eventSeriesApi } from "../api";
 import type {
     EventDto,
     TeamDto,
@@ -101,8 +101,8 @@ onMounted(async () => {
         event.value = eventRes.data;
         teams.value = teamsRes.data;
         series.value = seriesRes.data.series;
-    } catch (e: any) {
-        error.value = getApiErrorMessage(e, "Failed to load event data.");
+    } catch {
+        error.value = "Failed to load event data.";
     } finally {
         loading.value = false;
     }

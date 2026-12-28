@@ -7,7 +7,7 @@ Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **name** | **string** |  | [default to undefined]
 **logo** | **string** |  | [optional] [default to undefined]
-**eventId** | **number** | The event to enter the team in. Leave it out to enter the team later. | [optional] [default to undefined]
+**eventId** | **number** |  | [optional] [default to undefined]
 
 ## Example
 

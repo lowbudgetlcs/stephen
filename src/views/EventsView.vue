@@ -140,9 +140,6 @@
                         </div>
                         <div class="panel-body">
                             <SkeletonRows v-if="loading" :rows="8" />
-                            <p v-else-if="teamsError" class="error">
-                                {{ teamsError }}
-                            </p>
                             <div v-else-if="teams.length" class="team-list">
                                 <div
                                     v-for="team in teams"
@@ -210,9 +207,6 @@
                         </div>
                         <div class="panel-body">
                             <SkeletonRows v-if="loading" :rows="12" />
-                            <p v-else-if="seriesError" class="error">
-                                {{ seriesError }}
-                            </p>
                             <table v-else-if="filteredSeries.length">
                                 <thead>
                                     <tr>
@@ -453,15 +447,10 @@
                 >
                     <div class="form-group">
                         <label>Team Name</label>
-                        <input
-                            v-model="newTeam.name"
-                            :class="{
-                                'input-error': newTeamNameMatches.length > 0,
-                            }"
-                            required
-                        />
+                        <input v-model="newTeam.name" required />
                     </div>
-                    <!-- Block duplicate team names and let the organizer reuse an existing match instead. -->
+                    <!-- Suggest existing teams with a matching name. Never merge
+                         automatically: the organizer picks one or creates anyway. -->
                     <div v-if="newTeamNameMatches.length" class="team-match">
                         <p class="hint">
                             Existing team{{
@@ -511,9 +500,7 @@
                         <button
                             type="submit"
                             class="submit-btn"
-                            :disabled="
-                                modalLoading || newTeamNameMatches.length > 0
-                            "
+                            :disabled="modalLoading"
                         >
                             {{ modalLoading ? "Creating..." : "Create & Add" }}
                         </button>
@@ -882,9 +869,6 @@
                 <div v-if="teamPlayersLoading" class="status">
                     Loading players...
                 </div>
-                <p v-else-if="teamPlayersError" class="error">
-                    {{ teamPlayersError }}
-                </p>
                 <template v-else>
                     <div v-if="teamPlayers.length" class="player-list">
                         <div
@@ -1010,7 +994,6 @@ import {
     eventSeriesApi,
     teamApi,
     playerApi,
-    getApiErrorMessage,
 } from "../api";
 import {
     EventStatus,
@@ -1032,8 +1015,6 @@ const selectedEvent = ref<any | null>(null);
 
 const loading = ref(false);
 const error = ref("");
-const teamsError = ref("");
-const seriesError = ref("");
 
 //  All Teams (prefetch for autocomplete)
 const allTeams = ref<any[]>([]);
@@ -1115,7 +1096,6 @@ function isTeamInEvent(teamId: number): boolean {
 const selectedTeam = ref<any>(null);
 const teamPlayers = ref<any[]>([]);
 const teamPlayersLoading = ref(false);
-const teamPlayersError = ref("");
 
 const seriesFilterTeamId = ref<number | null>(null);
 const seriesFilterStage = ref<string | null>(null);
@@ -1151,8 +1131,8 @@ async function refreshData() {
         allTeams.value = teamsRes.data;
         allPlayers.value = playersRes.data;
         await onGroupChange();
-    } catch (e: any) {
-        error.value = getApiErrorMessage(e, "Failed to load initial data.");
+    } catch {
+        error.value = "Failed to load initial data.";
         loading.value = false;
     } finally {
         isRefreshing.value = false;
@@ -1182,8 +1162,6 @@ async function onGroupChange() {
     series.value = [];
     loading.value = true;
     error.value = "";
-    teamsError.value = "";
-    seriesError.value = "";
 
     try {
         if (selectedGroupId.value === "all") {
@@ -1203,8 +1181,8 @@ async function onGroupChange() {
         } else {
             loading.value = false;
         }
-    } catch (e: any) {
-        error.value = getApiErrorMessage(e, "Failed to load events.");
+    } catch {
+        error.value = "Failed to load events.";
         loading.value = false;
     }
 }
@@ -1245,8 +1223,6 @@ async function selectEvent(eventId: number) {
     teams.value = [];
     series.value = [];
     error.value = "";
-    teamsError.value = "";
-    seriesError.value = "";
     loading.value = true;
 
     const [eventRes, teamsRes, seriesRes] = await Promise.allSettled([
@@ -1262,10 +1238,7 @@ async function selectEvent(eventId: number) {
 
     if (eventRes.status === "rejected") {
         console.error("Event details failed:", eventRes.reason);
-        error.value = getApiErrorMessage(
-            eventRes.reason,
-            "Failed to load event details.",
-        );
+        error.value = "Failed to load event details.";
         return;
     }
     selectedEvent.value = eventRes.value.data;
@@ -1274,20 +1247,12 @@ async function selectEvent(eventId: number) {
         teams.value = (teamsRes.value.data as any).teams ?? [];
     } else {
         console.error("Teams failed:", teamsRes.reason);
-        teamsError.value = getApiErrorMessage(
-            teamsRes.reason,
-            "Failed to load teams.",
-        );
     }
 
     if (seriesRes.status === "fulfilled") {
         series.value = (seriesRes.value.data as any).series ?? [];
     } else {
         console.error("Series failed:", seriesRes.reason);
-        seriesError.value = getApiErrorMessage(
-            seriesRes.reason,
-            "Failed to load series.",
-        );
     }
 }
 
@@ -1348,10 +1313,8 @@ async function saveSeriesStatus() {
         showSeriesStatus.value = false;
         await reloadCurrentEvent();
     } catch (e: any) {
-        modalError.value = getApiErrorMessage(
-            e,
-            "Failed to update series status.",
-        );
+        modalError.value =
+            e?.response?.data?.message ?? "Failed to update series status.";
     } finally {
         modalLoading.value = false;
     }
@@ -1387,8 +1350,8 @@ async function createEvent() {
             eventStages: [],
         };
         await onGroupChange();
-    } catch (e: any) {
-        modalError.value = getApiErrorMessage(e, "Failed to create event.");
+    } catch {
+        modalError.value = "Failed to create event.";
     } finally {
         modalLoading.value = false;
     }
@@ -1405,11 +1368,8 @@ async function changeEventState() {
         });
         showEditState.value = false;
         await reloadCurrentEvent();
-    } catch (e: any) {
-        modalError.value = getApiErrorMessage(
-            e,
-            "Failed to update event status.",
-        );
+    } catch {
+        modalError.value = "Failed to update event status.";
     } finally {
         modalLoading.value = false;
     }
@@ -1428,14 +1388,17 @@ function openAddTeamModal() {
 
 //  Create New Team & Add to Event
 async function createAndAddTeam() {
-    if (!selectedEventId.value || newTeamNameMatches.value.length > 0) return;
+    if (!selectedEventId.value) return;
     modalLoading.value = true;
     modalError.value = "";
     try {
-        await teamApi.addTeam({
+        const res = await teamApi.addTeam({
             name: newTeam.value.name,
             logo: newTeam.value.logo,
-            eventId: selectedEventId.value,
+        });
+        const createdTeam = res.data;
+        await eventApi.addTeamToEvent(selectedEventId.value, {
+            teamId: createdTeam.id,
         });
         // Refresh the allTeams list
         const allRes = await teamApi.getTeams();
@@ -1443,15 +1406,8 @@ async function createAndAddTeam() {
         showAddTeam.value = false;
         newTeam.value = { name: "", logo: "" };
         await reloadCurrentEvent();
-    } catch (e: any) {
-        if (e?.response?.status === 409) {
-            modalError.value = `There is already a team named '${newTeam.value.name.trim()}'`;
-        } else {
-            modalError.value = getApiErrorMessage(
-                e,
-                "Failed to create and add team.",
-            );
-        }
+    } catch {
+        modalError.value = "Failed to create and add team.";
     } finally {
         modalLoading.value = false;
     }
@@ -1493,11 +1449,8 @@ async function addExistingTeamsToEvent() {
         showAddTeam.value = false;
         selectedExistingTeams.value = [];
         await reloadCurrentEvent();
-    } catch (e: any) {
-        modalError.value = getApiErrorMessage(
-            e,
-            "Failed to add team(s) to event.",
-        );
+    } catch {
+        modalError.value = "Failed to add team(s) to event.";
     } finally {
         modalLoading.value = false;
     }
@@ -1505,26 +1458,19 @@ async function addExistingTeamsToEvent() {
 
 //  Team Detail Modal
 async function openTeamDetail(team: any) {
-    if (!selectedEventId.value) return;
     selectedTeam.value = team;
     teamPlayers.value = [];
     playerSearchQuery.value = "";
     playerDropdownOpen.value = false;
     modalError.value = "";
-    teamPlayersError.value = "";
     teamPlayersLoading.value = true;
     showTeamDetail.value = true;
     try {
-        const res = await teamApi.getPlayersOnTeam(
-            team.id,
-            selectedEventId.value,
-        );
-        teamPlayers.value = res.data.players;
-    } catch (e: any) {
-        teamPlayersError.value = getApiErrorMessage(
-            e,
-            "Failed to load players.",
-        );
+        const res = await teamApi.getPlayersOnTeam(team.id);
+        // API docs say Array<>, but it returns a single TeamWithPlayersDto
+        teamPlayers.value = (res.data as any).players ?? [];
+    } catch {
+        teamPlayers.value = [];
     } finally {
         teamPlayersLoading.value = false;
     }
@@ -1532,7 +1478,7 @@ async function openTeamDetail(team: any) {
 
 //  Add Player to Team
 async function addPlayerToTeam(player: any) {
-    if (!selectedTeam.value || !selectedEventId.value) return;
+    if (!selectedTeam.value) return;
     playerSearchQuery.value = "";
     playerDropdownOpen.value = false;
     modalLoading.value = true;
@@ -1540,14 +1486,10 @@ async function addPlayerToTeam(player: any) {
     try {
         await teamApi.addPlayerToTeam(selectedTeam.value.id, {
             playerId: player.id,
-            eventId: selectedEventId.value,
-        });
+        } as any);
         teamPlayers.value.push(player);
-    } catch (e: any) {
-        modalError.value = getApiErrorMessage(
-            e,
-            "Failed to add player to team.",
-        );
+    } catch {
+        modalError.value = "Failed to add player to team.";
     } finally {
         modalLoading.value = false;
     }
@@ -1555,23 +1497,16 @@ async function addPlayerToTeam(player: any) {
 
 //  Remove Player from Team
 async function removePlayerFromTeam(player: any) {
-    if (!selectedTeam.value || !selectedEventId.value) return;
+    if (!selectedTeam.value) return;
     modalLoading.value = true;
     modalError.value = "";
     try {
-        await teamApi.removePlayerFromTeam(
-            selectedTeam.value.id,
-            player.id,
-            selectedEventId.value,
-        );
+        await teamApi.removePlayerFromTeam(selectedTeam.value.id, player.id);
         teamPlayers.value = teamPlayers.value.filter(
             (p: any) => p.id !== player.id,
         );
-    } catch (e: any) {
-        modalError.value = getApiErrorMessage(
-            e,
-            "Failed to remove player from team.",
-        );
+    } catch {
+        modalError.value = "Failed to remove player from team.";
     } finally {
         modalLoading.value = false;
     }
@@ -1670,8 +1605,8 @@ async function createSeries() {
             stage: null,
         };
         await reloadCurrentEvent();
-    } catch (e: any) {
-        modalError.value = getApiErrorMessage(e, "Failed to create series.");
+    } catch {
+        modalError.value = "Failed to create series.";
     } finally {
         modalLoading.value = false;
     }
@@ -1742,12 +1677,8 @@ async function submitPatchTeam() {
         if (idx >= 0) Object.assign(allTeams.value[idx], payload);
 
         showPatchTeam.value = false;
-    } catch (e: any) {
-        if (e?.response?.status === 409) {
-            modalError.value = `There is already a team named '${patchTeam.value.name.trim()}'`;
-        } else {
-            modalError.value = getApiErrorMessage(e, "Failed to update team.");
-        }
+    } catch {
+        modalError.value = "Failed to update team.";
     } finally {
         modalLoading.value = false;
     }
@@ -2284,27 +2215,8 @@ h3 {
     margin-bottom: 1rem;
 }
 
-.team-match {
-    padding: 0.75rem;
-    margin-bottom: 1rem;
-    background: #fef2f2;
-    border: 1px solid #ef4444;
-    border-radius: 6px;
-}
-
-.team-match .hint {
-    color: #b91c1c;
-    margin-top: 0;
-}
-
 .team-match .selected-team-preview {
-    background: #ffffff;
-    border-color: #fecaca;
     margin-bottom: 0.5rem;
-}
-
-.team-match .selected-team-preview:last-child {
-    margin-bottom: 0;
 }
 
 .team-match-use,
@@ -2360,16 +2272,6 @@ h3 {
     outline: none;
     border-color: #3b82f6;
     background: #ffffff;
-}
-
-.form-group input.input-error {
-    border-color: #f87171;
-    box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.25);
-}
-
-.form-group input.input-error:focus {
-    border-color: #ef4444;
-    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
 }
 
 .modal-actions {

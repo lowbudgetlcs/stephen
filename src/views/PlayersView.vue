@@ -151,7 +151,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from "vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
-import { playerApi, getApiErrorMessage } from "../api";
+import { playerApi } from "../api";
 
 //  State
 const players = ref<any[]>([]);
@@ -189,8 +189,8 @@ async function loadPlayers() {
     try {
         const res = await playerApi.getPlayers();
         players.value = res.data;
-    } catch (e: any) {
-        error.value = getApiErrorMessage(e, "Failed to load players.");
+    } catch {
+        error.value = "Failed to load players.";
     } finally {
         loading.value = false;
     }
@@ -210,8 +210,8 @@ async function createPlayer() {
         await playerApi.addPlayer({ name: newPlayerName.value });
         showCreatePlayer.value = false;
         await loadPlayers();
-    } catch (e: any) {
-        modalError.value = getApiErrorMessage(e, "Failed to create player.");
+    } catch {
+        modalError.value = "Failed to create player.";
     } finally {
         modalLoading.value = false;
     }
@@ -235,8 +235,8 @@ async function renamePlayer() {
         });
         showRenamePlayer.value = false;
         await loadPlayers();
-    } catch (e: any) {
-        modalError.value = getApiErrorMessage(e, "Failed to rename player.");
+    } catch {
+        modalError.value = "Failed to rename player.";
     } finally {
         modalLoading.value = false;
     }
