@@ -926,7 +926,7 @@
                         <button
                             class="small-btn team-match-use"
                             :disabled="modalLoading"
-                            @click="removeFromOtherTeam(o)"
+                            @click="pendingTransfer = o"
                         >
                             Remove from {{ o.team.name }}
                         </button>
@@ -982,6 +982,36 @@
             </div>
         </div>
 
+        <ConfirmModal
+            :open="!!pendingTransfer"
+            title="Confirm Transfer"
+            :confirm-label="
+                selectedTeam ? `Move to ${selectedTeam.name}` : 'Move'
+            "
+            danger
+            @confirm="confirmMoveFromOtherTeam"
+            @cancel="pendingTransfer = null"
+        >
+            <template v-if="pendingTransfer">
+                Move
+                <strong class="transfer-tag transfer-tag-player">{{
+                    pendingTransfer.player.name
+                }}</strong>
+                from
+                <strong class="transfer-tag transfer-tag-outgoing">{{
+                    pendingTransfer.team.name
+                }}</strong>
+                to
+                <strong class="transfer-tag transfer-tag-incoming">{{
+                    selectedTeam?.name
+                }}</strong
+                >? They can't return to
+                <strong class="transfer-tag transfer-tag-outgoing">{{
+                    pendingTransfer.team.name
+                }}</strong>
+                this season.
+            </template>
+        </ConfirmModal>
         <!-- Patch Team Modal -->
         <div
             v-if="showPatchTeam"
@@ -1028,6 +1058,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
+import ConfirmModal from "../components/ConfirmModal.vue";
 import {
     eventApi,
     eventGroupEventsApi,
@@ -1597,6 +1628,14 @@ async function addPlayerToTeam(player: any) {
     }
 }
 
+const pendingTransfer = ref<{ player: any; team: any } | null>(null);
+
+async function confirmMoveFromOtherTeam() {
+    const o = pendingTransfer.value;
+    pendingTransfer.value = null;
+    if (!o) return;
+    await removeFromOtherTeam(o);
+}
 async function createPlayerAndAdd() {
     const name = playerSearchQuery.value.trim();
     modalLoading.value = true;
@@ -2677,6 +2716,28 @@ h3 {
     .event-content {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+.transfer-tag {
+    display: inline-block;
+    padding: 0.05rem 0.4rem;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+.transfer-tag-player {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.transfer-tag-outgoing {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.transfer-tag-incoming {
+    background: #dcfce7;
+    color: #15803d;
 }
 
 @media (max-width: 600px) {
