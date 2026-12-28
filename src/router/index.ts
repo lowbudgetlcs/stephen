@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuth } from "../composables/useAuth";
+import NotFoundView from "../views/NotFoundView.vue";
 
 const routes = [
   {
@@ -30,11 +31,24 @@ const routes = [
     component: () => import("../views/PlayersView.vue"),
     meta: { requiresAuth: true },
   },
+  {
+    path: "/:pathMatch(.*)*",
+    name: "not-found",
+    component: NotFoundView,
+    meta: { public: true },
+  },
 ];
 
 const router = createRouter({
   history: createWebHistory(),
   routes,
+});
+
+router.onError((err, to) => {
+  console.error("Navigation error:", err);
+  if (to?.name !== "not-found") {
+    router.replace({ name: "not-found", params: { pathMatch: ["404"] } });
+  }
 });
 
 router.beforeEach((to) => {

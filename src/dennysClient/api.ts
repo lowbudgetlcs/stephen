@@ -185,6 +185,49 @@ export interface GameResultDto {
     'winningTeamId': number;
     'losingTeamId': number;
 }
+export interface HistoryEntryDto {
+    /**
+     * The season. Null when the event isn\'t in an event group.
+     */
+    'eventGroup': EventGroupDto | null;
+    'event': EventDto;
+    'team': TeamDto;
+    /**
+     * When the player joined the team. Null in a team\'s history, and for a player who played without being on the roster. 
+     */
+    'joinedAt': string | null;
+    /**
+     * When the player left the team. Null while they are on the roster.
+     */
+    'leftAt': string | null;
+    /**
+     * Everyone ever on the team in this event, once per stint.
+     */
+    'roster': Array<RosterMemberDto>;
+    'series': Array<HistorySeriesDto>;
+}
+export interface HistorySeriesDto {
+    'id': number;
+    'teamIds': Array<number>;
+    'totalGames': number;
+    'eventStage': EventStage;
+    'status': SeriesStatus;
+    /**
+     * The winner, when a result is recorded. Null on a double loss.
+     */
+    'winnerTeamId': number | null;
+    /**
+     * A loss for both teams with no winner (rulebook §5.5.2).
+     */
+    'doubleLoss': boolean;
+    /**
+     * When the series is scheduled to be played, in UTC.
+     */
+    'scheduledAt': string | null;
+    'games': Array<GameDto>;
+}
+
+
 export interface ModelError {
     'code': number;
     'message': string;
@@ -195,6 +238,10 @@ export interface ModelError {
 }
 export interface NewPlayerDto {
     'name': string;
+    /**
+     * Discord user id. A string, because it exceeds the range JavaScript numbers hold exactly.
+     */
+    'discordId'?: string | null;
 }
 export interface NewRiotAccountDto {
     /**
@@ -205,6 +252,9 @@ export interface NewRiotAccountDto {
 export interface NewTeamDto {
     'name': string;
     'logo'?: string;
+    /**
+     * The event to enter the team in. Leave it out to enter the team later.
+     */
     'eventId'?: number | null;
 }
 export interface PatchEventDto {
@@ -233,6 +283,10 @@ export interface PatchPlayerDto {
      * New player name (not necessarily a Riot ID)
      */
     'name'?: string;
+    /**
+     * Discord user id. A string, because it exceeds the range JavaScript numbers hold exactly. Omit to keep the current value; `null` clears it.
+     */
+    'discordId'?: string | null;
 }
 export interface PatchSeriesDto {
     'status': SeriesStatus;
@@ -254,11 +308,19 @@ export interface PatchTeamDto {
 export interface PlayerDto {
     'id': number;
     'name': string;
+    /**
+     * Discord user id. A string, because it exceeds the range JavaScript numbers hold exactly.
+     */
+    'discordId': string | null;
     'accounts'?: Array<RiotAccountDto>;
 }
 export interface PlayerWithTeamsDto {
     'id': number;
     'name': string;
+    /**
+     * Discord user id. A string, because it exceeds the range JavaScript numbers hold exactly.
+     */
+    'discordId': string | null;
     'accounts'?: Array<RiotAccountDto>;
     'teams': Array<TeamDto>;
 }
@@ -297,6 +359,18 @@ export interface RiotAccountDto {
      */
     'riotPuuid': string;
     'playerId'?: number | null;
+}
+export interface RosterMemberDto {
+    'id': number;
+    'name': string;
+    /**
+     * Null for a player who played without being on the roster.
+     */
+    'joinedAt': string | null;
+    /**
+     * Null while the player is on the roster.
+     */
+    'leftAt': string | null;
 }
 export interface SeriesDto {
     'id': number;
@@ -371,16 +445,22 @@ export interface TeamDto {
     'id': number;
     'name': string;
     'logo'?: string;
-    'eventId'?: number | null;
 }
 export interface TeamPlayerLinkRequestDto {
     'playerId': number;
+    /**
+     * The event whose roster the player joins
+     */
+    'eventId': number;
 }
 export interface TeamWithPlayersDto {
     'id': number;
     'name': string;
     'logo'?: string;
-    'eventId'?: number | null;
+    /**
+     * The event this roster belongs to
+     */
+    'eventId': number;
     'players': Array<PlayerDto>;
 }
 /**
@@ -2051,7 +2131,7 @@ export class EventsV1Api extends BaseAPI {
 export const PlayersV1ApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * 
+         * Requires: `players:write`
          * @summary Create a new player
          * @param {NewPlayerDto} newPlayerDto 
          * @param {*} [options] Override http request option.
@@ -2092,7 +2172,7 @@ export const PlayersV1ApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
-         * 
+         * Requires: `players:read`
          * @summary Get player by ID
          * @param {number} playerId ID of the player to retrieve
          * @param {*} [options] Override http request option.
@@ -2132,7 +2212,7 @@ export const PlayersV1ApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
-         * 
+         * Requires: `players:read`
          * @summary Get player by ID with teams
          * @param {number} playerId ID of the player to retrieve
          * @param {*} [options] Override http request option.
@@ -2172,13 +2252,17 @@ export const PlayersV1ApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
-         * 
-         * @summary Get all players
+         * Requires: `players:read`  One entry per stint on a roster, so a mid-season move shows both teams. `series` holds only series the player played in, and `games` only their games. Where Riot match data is missing, they are credited with the team\'s games recorded between `joinedAt` and `leftAt`. 
+         * @summary Get a player\'s history across teams and events
+         * @param {number} playerId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getPlayers: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            const localVarPath = `/api/v1/player`;
+        getPlayerHistory: async (playerId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'playerId' is not null or undefined
+            assertParamExists('getPlayerHistory', 'playerId', playerId)
+            const localVarPath = `/api/v1/player/{playerId}/history`
+                .replace(`{${"playerId"}}`, encodeURIComponent(String(playerId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
             const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
             let baseOptions;
@@ -2208,7 +2292,48 @@ export const PlayersV1ApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
-         * 
+         * Requires: `players:read`
+         * @summary Get all players
+         * @param {string} [name] Filter players matching this name, ignoring case. Partial completions are allowed.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPlayers: async (name?: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/v1/player`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (name !== undefined) {
+                localVarQueryParameter['name'] = name;
+            }
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Requires: `players:write`
          * @summary Link a Riot account to a player
          * @param {number} playerId ID of the player
          * @param {AccountLinkRequestDto} accountLinkRequestDto 
@@ -2253,9 +2378,9 @@ export const PlayersV1ApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
-         * 
+         * Requires: `players:write`
          * @summary Patch a player\'s data
-         * @param {number} playerId ID of the player to rename
+         * @param {number} playerId ID of the player to patch
          * @param {PatchPlayerDto} patchPlayerDto Updated player data
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -2298,7 +2423,7 @@ export const PlayersV1ApiAxiosParamCreator = function (configuration?: Configura
             };
         },
         /**
-         * 
+         * Requires: `players:write`
          * @summary Remove a Riot account from a player
          * @param {number} playerId ID of the player
          * @param {number} accountId ID of the Riot account to remove
@@ -2351,7 +2476,7 @@ export const PlayersV1ApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = PlayersV1ApiAxiosParamCreator(configuration)
     return {
         /**
-         * 
+         * Requires: `players:write`
          * @summary Create a new player
          * @param {NewPlayerDto} newPlayerDto 
          * @param {*} [options] Override http request option.
@@ -2364,7 +2489,7 @@ export const PlayersV1ApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * Requires: `players:read`
          * @summary Get player by ID
          * @param {number} playerId ID of the player to retrieve
          * @param {*} [options] Override http request option.
@@ -2377,7 +2502,7 @@ export const PlayersV1ApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * Requires: `players:read`
          * @summary Get player by ID with teams
          * @param {number} playerId ID of the player to retrieve
          * @param {*} [options] Override http request option.
@@ -2390,19 +2515,33 @@ export const PlayersV1ApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
-         * @summary Get all players
+         * Requires: `players:read`  One entry per stint on a roster, so a mid-season move shows both teams. `series` holds only series the player played in, and `games` only their games. Where Riot match data is missing, they are credited with the team\'s games recorded between `joinedAt` and `leftAt`. 
+         * @summary Get a player\'s history across teams and events
+         * @param {number} playerId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getPlayers(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<PlayerDto>>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getPlayers(options);
+        async getPlayerHistory(playerId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<HistoryEntryDto>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getPlayerHistory(playerId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['PlayersV1Api.getPlayerHistory']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Requires: `players:read`
+         * @summary Get all players
+         * @param {string} [name] Filter players matching this name, ignoring case. Partial completions are allowed.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getPlayers(name?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<PlayerDto>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getPlayers(name, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['PlayersV1Api.getPlayers']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * Requires: `players:write`
          * @summary Link a Riot account to a player
          * @param {number} playerId ID of the player
          * @param {AccountLinkRequestDto} accountLinkRequestDto 
@@ -2416,9 +2555,9 @@ export const PlayersV1ApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * Requires: `players:write`
          * @summary Patch a player\'s data
-         * @param {number} playerId ID of the player to rename
+         * @param {number} playerId ID of the player to patch
          * @param {PatchPlayerDto} patchPlayerDto Updated player data
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -2430,7 +2569,7 @@ export const PlayersV1ApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * Requires: `players:write`
          * @summary Remove a Riot account from a player
          * @param {number} playerId ID of the player
          * @param {number} accountId ID of the Riot account to remove
@@ -2453,7 +2592,7 @@ export const PlayersV1ApiFactory = function (configuration?: Configuration, base
     const localVarFp = PlayersV1ApiFp(configuration)
     return {
         /**
-         * 
+         * Requires: `players:write`
          * @summary Create a new player
          * @param {NewPlayerDto} newPlayerDto 
          * @param {*} [options] Override http request option.
@@ -2463,7 +2602,7 @@ export const PlayersV1ApiFactory = function (configuration?: Configuration, base
             return localVarFp.addPlayer(newPlayerDto, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * Requires: `players:read`
          * @summary Get player by ID
          * @param {number} playerId ID of the player to retrieve
          * @param {*} [options] Override http request option.
@@ -2473,7 +2612,7 @@ export const PlayersV1ApiFactory = function (configuration?: Configuration, base
             return localVarFp.getPlayerById(playerId, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * Requires: `players:read`
          * @summary Get player by ID with teams
          * @param {number} playerId ID of the player to retrieve
          * @param {*} [options] Override http request option.
@@ -2483,16 +2622,27 @@ export const PlayersV1ApiFactory = function (configuration?: Configuration, base
             return localVarFp.getPlayerByIdWithTeams(playerId, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
-         * @summary Get all players
+         * Requires: `players:read`  One entry per stint on a roster, so a mid-season move shows both teams. `series` holds only series the player played in, and `games` only their games. Where Riot match data is missing, they are credited with the team\'s games recorded between `joinedAt` and `leftAt`. 
+         * @summary Get a player\'s history across teams and events
+         * @param {number} playerId 
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getPlayers(options?: RawAxiosRequestConfig): AxiosPromise<Array<PlayerDto>> {
-            return localVarFp.getPlayers(options).then((request) => request(axios, basePath));
+        getPlayerHistory(playerId: number, options?: RawAxiosRequestConfig): AxiosPromise<Array<HistoryEntryDto>> {
+            return localVarFp.getPlayerHistory(playerId, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * Requires: `players:read`
+         * @summary Get all players
+         * @param {string} [name] Filter players matching this name, ignoring case. Partial completions are allowed.
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getPlayers(name?: string, options?: RawAxiosRequestConfig): AxiosPromise<Array<PlayerDto>> {
+            return localVarFp.getPlayers(name, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Requires: `players:write`
          * @summary Link a Riot account to a player
          * @param {number} playerId ID of the player
          * @param {AccountLinkRequestDto} accountLinkRequestDto 
@@ -2503,9 +2653,9 @@ export const PlayersV1ApiFactory = function (configuration?: Configuration, base
             return localVarFp.linkAccountToPlayer(playerId, accountLinkRequestDto, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * Requires: `players:write`
          * @summary Patch a player\'s data
-         * @param {number} playerId ID of the player to rename
+         * @param {number} playerId ID of the player to patch
          * @param {PatchPlayerDto} patchPlayerDto Updated player data
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
@@ -2514,7 +2664,7 @@ export const PlayersV1ApiFactory = function (configuration?: Configuration, base
             return localVarFp.patchPlayer(playerId, patchPlayerDto, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * Requires: `players:write`
          * @summary Remove a Riot account from a player
          * @param {number} playerId ID of the player
          * @param {number} accountId ID of the Riot account to remove
@@ -2532,7 +2682,7 @@ export const PlayersV1ApiFactory = function (configuration?: Configuration, base
  */
 export class PlayersV1Api extends BaseAPI {
     /**
-     * 
+     * Requires: `players:write`
      * @summary Create a new player
      * @param {NewPlayerDto} newPlayerDto 
      * @param {*} [options] Override http request option.
@@ -2543,7 +2693,7 @@ export class PlayersV1Api extends BaseAPI {
     }
 
     /**
-     * 
+     * Requires: `players:read`
      * @summary Get player by ID
      * @param {number} playerId ID of the player to retrieve
      * @param {*} [options] Override http request option.
@@ -2554,7 +2704,7 @@ export class PlayersV1Api extends BaseAPI {
     }
 
     /**
-     * 
+     * Requires: `players:read`
      * @summary Get player by ID with teams
      * @param {number} playerId ID of the player to retrieve
      * @param {*} [options] Override http request option.
@@ -2565,17 +2715,29 @@ export class PlayersV1Api extends BaseAPI {
     }
 
     /**
-     * 
-     * @summary Get all players
+     * Requires: `players:read`  One entry per stint on a roster, so a mid-season move shows both teams. `series` holds only series the player played in, and `games` only their games. Where Riot match data is missing, they are credited with the team\'s games recorded between `joinedAt` and `leftAt`. 
+     * @summary Get a player\'s history across teams and events
+     * @param {number} playerId 
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public getPlayers(options?: RawAxiosRequestConfig) {
-        return PlayersV1ApiFp(this.configuration).getPlayers(options).then((request) => request(this.axios, this.basePath));
+    public getPlayerHistory(playerId: number, options?: RawAxiosRequestConfig) {
+        return PlayersV1ApiFp(this.configuration).getPlayerHistory(playerId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * 
+     * Requires: `players:read`
+     * @summary Get all players
+     * @param {string} [name] Filter players matching this name, ignoring case. Partial completions are allowed.
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getPlayers(name?: string, options?: RawAxiosRequestConfig) {
+        return PlayersV1ApiFp(this.configuration).getPlayers(name, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Requires: `players:write`
      * @summary Link a Riot account to a player
      * @param {number} playerId ID of the player
      * @param {AccountLinkRequestDto} accountLinkRequestDto 
@@ -2587,9 +2749,9 @@ export class PlayersV1Api extends BaseAPI {
     }
 
     /**
-     * 
+     * Requires: `players:write`
      * @summary Patch a player\'s data
-     * @param {number} playerId ID of the player to rename
+     * @param {number} playerId ID of the player to patch
      * @param {PatchPlayerDto} patchPlayerDto Updated player data
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
@@ -2599,7 +2761,7 @@ export class PlayersV1Api extends BaseAPI {
     }
 
     /**
-     * 
+     * Requires: `players:write`
      * @summary Remove a Riot account from a player
      * @param {number} playerId ID of the player
      * @param {number} accountId ID of the Riot account to remove
@@ -3315,8 +3477,8 @@ export class SeriesV1Api extends BaseAPI {
 export const TeamsV1ApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
-         * 
-         * @summary Add a player to a team
+         * Requires: `teams:write`
+         * @summary Add a player to a team\'s roster in an event
          * @param {number} teamId 
          * @param {TeamPlayerLinkRequestDto} teamPlayerLinkRequestDto 
          * @param {*} [options] Override http request option.
@@ -3360,7 +3522,7 @@ export const TeamsV1ApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * 
+         * Requires: `teams:write`
          * @summary Create a new team
          * @param {NewTeamDto} newTeamDto New team details
          * @param {*} [options] Override http request option.
@@ -3401,15 +3563,18 @@ export const TeamsV1ApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * 
-         * @summary Get a team with all the players included
+         * Requires: `teams:read`
+         * @summary Get a team with its roster in one event
          * @param {number} teamId ID of the team
+         * @param {number} eventId The event whose roster this is about
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getPlayersOnTeam: async (teamId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        getPlayersOnTeam: async (teamId: number, eventId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'teamId' is not null or undefined
             assertParamExists('getPlayersOnTeam', 'teamId', teamId)
+            // verify required parameter 'eventId' is not null or undefined
+            assertParamExists('getPlayersOnTeam', 'eventId', eventId)
             const localVarPath = `/api/v1/team/{teamId}/players`
                 .replace(`{${"teamId"}}`, encodeURIComponent(String(teamId)));
             // use dummy base URL string because the URL constructor only accepts absolute URLs.
@@ -3429,6 +3594,10 @@ export const TeamsV1ApiAxiosParamCreator = function (configuration?: Configurati
             // http bearer authentication required
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
 
+            if (eventId !== undefined) {
+                localVarQueryParameter['eventId'] = eventId;
+            }
+
             localVarHeaderParameter['Accept'] = 'application/json';
 
             setSearchParams(localVarUrlObj, localVarQueryParameter);
@@ -3441,7 +3610,7 @@ export const TeamsV1ApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * 
+         * Requires: `teams:read`
          * @summary Get a team by ID
          * @param {number} teamId ID of the team
          * @param {*} [options] Override http request option.
@@ -3481,7 +3650,47 @@ export const TeamsV1ApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * 
+         * Requires: `teams:read`  One entry per event the team entered, with everyone ever on its roster and all its series. `joinedAt` and `leftAt` are null on the entry. 
+         * @summary Get a team\'s history across events
+         * @param {number} teamId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getTeamHistory: async (teamId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'teamId' is not null or undefined
+            assertParamExists('getTeamHistory', 'teamId', teamId)
+            const localVarPath = `/api/v1/team/{teamId}/history`
+                .replace(`{${"teamId"}}`, encodeURIComponent(String(teamId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication cookieAuth required
+
+            // authentication bearerAuth required
+            // http bearer authentication required
+            await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Requires: `teams:read`
          * @summary Get all teams
          * @param {string} [name] Filter teams matching this name. Partial completions are allowed.
          * @param {*} [options] Override http request option.
@@ -3522,7 +3731,7 @@ export const TeamsV1ApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * 
+         * Requires: `teams:write`
          * @summary Patch a team\'s data.
          * @param {number} teamId ID of the team to update
          * @param {PatchTeamDto} patchTeamDto Fields to update for the team
@@ -3567,18 +3776,21 @@ export const TeamsV1ApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * 
-         * @summary Remove a player from a team
+         * Requires: `teams:write`  The player\'s time on the roster is kept as history. 
+         * @summary Remove a player from a team\'s roster in an event
          * @param {number} teamId 
          * @param {number} playerId 
+         * @param {number} eventId The event whose roster this is about
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        removePlayerFromTeam: async (teamId: number, playerId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+        removePlayerFromTeam: async (teamId: number, playerId: number, eventId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
             // verify required parameter 'teamId' is not null or undefined
             assertParamExists('removePlayerFromTeam', 'teamId', teamId)
             // verify required parameter 'playerId' is not null or undefined
             assertParamExists('removePlayerFromTeam', 'playerId', playerId)
+            // verify required parameter 'eventId' is not null or undefined
+            assertParamExists('removePlayerFromTeam', 'eventId', eventId)
             const localVarPath = `/api/v1/team/{teamId}/players/{playerId}`
                 .replace(`{${"teamId"}}`, encodeURIComponent(String(teamId)))
                 .replace(`{${"playerId"}}`, encodeURIComponent(String(playerId)));
@@ -3598,6 +3810,10 @@ export const TeamsV1ApiAxiosParamCreator = function (configuration?: Configurati
             // authentication bearerAuth required
             // http bearer authentication required
             await setBearerAuthToObject(localVarHeaderParameter, configuration)
+
+            if (eventId !== undefined) {
+                localVarQueryParameter['eventId'] = eventId;
+            }
 
             localVarHeaderParameter['Accept'] = 'application/json';
 
@@ -3620,8 +3836,8 @@ export const TeamsV1ApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = TeamsV1ApiAxiosParamCreator(configuration)
     return {
         /**
-         * 
-         * @summary Add a player to a team
+         * Requires: `teams:write`
+         * @summary Add a player to a team\'s roster in an event
          * @param {number} teamId 
          * @param {TeamPlayerLinkRequestDto} teamPlayerLinkRequestDto 
          * @param {*} [options] Override http request option.
@@ -3634,7 +3850,7 @@ export const TeamsV1ApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * Requires: `teams:write`
          * @summary Create a new team
          * @param {NewTeamDto} newTeamDto New team details
          * @param {*} [options] Override http request option.
@@ -3647,20 +3863,21 @@ export const TeamsV1ApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
-         * @summary Get a team with all the players included
+         * Requires: `teams:read`
+         * @summary Get a team with its roster in one event
          * @param {number} teamId ID of the team
+         * @param {number} eventId The event whose roster this is about
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async getPlayersOnTeam(teamId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<TeamWithPlayersDto>>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.getPlayersOnTeam(teamId, options);
+        async getPlayersOnTeam(teamId: number, eventId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TeamWithPlayersDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getPlayersOnTeam(teamId, eventId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['TeamsV1Api.getPlayersOnTeam']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * Requires: `teams:read`
          * @summary Get a team by ID
          * @param {number} teamId ID of the team
          * @param {*} [options] Override http request option.
@@ -3673,7 +3890,20 @@ export const TeamsV1ApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * Requires: `teams:read`  One entry per event the team entered, with everyone ever on its roster and all its series. `joinedAt` and `leftAt` are null on the entry. 
+         * @summary Get a team\'s history across events
+         * @param {number} teamId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getTeamHistory(teamId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<HistoryEntryDto>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getTeamHistory(teamId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['TeamsV1Api.getTeamHistory']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Requires: `teams:read`
          * @summary Get all teams
          * @param {string} [name] Filter teams matching this name. Partial completions are allowed.
          * @param {*} [options] Override http request option.
@@ -3686,7 +3916,7 @@ export const TeamsV1ApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
+         * Requires: `teams:write`
          * @summary Patch a team\'s data.
          * @param {number} teamId ID of the team to update
          * @param {PatchTeamDto} patchTeamDto Fields to update for the team
@@ -3700,15 +3930,16 @@ export const TeamsV1ApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
-         * @summary Remove a player from a team
+         * Requires: `teams:write`  The player\'s time on the roster is kept as history. 
+         * @summary Remove a player from a team\'s roster in an event
          * @param {number} teamId 
          * @param {number} playerId 
+         * @param {number} eventId The event whose roster this is about
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        async removePlayerFromTeam(teamId: number, playerId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TeamWithPlayersDto>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.removePlayerFromTeam(teamId, playerId, options);
+        async removePlayerFromTeam(teamId: number, playerId: number, eventId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<TeamWithPlayersDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.removePlayerFromTeam(teamId, playerId, eventId, options);
             const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
             const localVarOperationServerBasePath = operationServerMap['TeamsV1Api.removePlayerFromTeam']?.[localVarOperationServerIndex]?.url;
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
@@ -3723,8 +3954,8 @@ export const TeamsV1ApiFactory = function (configuration?: Configuration, basePa
     const localVarFp = TeamsV1ApiFp(configuration)
     return {
         /**
-         * 
-         * @summary Add a player to a team
+         * Requires: `teams:write`
+         * @summary Add a player to a team\'s roster in an event
          * @param {number} teamId 
          * @param {TeamPlayerLinkRequestDto} teamPlayerLinkRequestDto 
          * @param {*} [options] Override http request option.
@@ -3734,7 +3965,7 @@ export const TeamsV1ApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.addPlayerToTeam(teamId, teamPlayerLinkRequestDto, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * Requires: `teams:write`
          * @summary Create a new team
          * @param {NewTeamDto} newTeamDto New team details
          * @param {*} [options] Override http request option.
@@ -3744,17 +3975,18 @@ export const TeamsV1ApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.addTeam(newTeamDto, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
-         * @summary Get a team with all the players included
+         * Requires: `teams:read`
+         * @summary Get a team with its roster in one event
          * @param {number} teamId ID of the team
+         * @param {number} eventId The event whose roster this is about
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        getPlayersOnTeam(teamId: number, options?: RawAxiosRequestConfig): AxiosPromise<Array<TeamWithPlayersDto>> {
-            return localVarFp.getPlayersOnTeam(teamId, options).then((request) => request(axios, basePath));
+        getPlayersOnTeam(teamId: number, eventId: number, options?: RawAxiosRequestConfig): AxiosPromise<TeamWithPlayersDto> {
+            return localVarFp.getPlayersOnTeam(teamId, eventId, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * Requires: `teams:read`
          * @summary Get a team by ID
          * @param {number} teamId ID of the team
          * @param {*} [options] Override http request option.
@@ -3764,7 +3996,17 @@ export const TeamsV1ApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getTeamById(teamId, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * Requires: `teams:read`  One entry per event the team entered, with everyone ever on its roster and all its series. `joinedAt` and `leftAt` are null on the entry. 
+         * @summary Get a team\'s history across events
+         * @param {number} teamId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getTeamHistory(teamId: number, options?: RawAxiosRequestConfig): AxiosPromise<Array<HistoryEntryDto>> {
+            return localVarFp.getTeamHistory(teamId, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Requires: `teams:read`
          * @summary Get all teams
          * @param {string} [name] Filter teams matching this name. Partial completions are allowed.
          * @param {*} [options] Override http request option.
@@ -3774,7 +4016,7 @@ export const TeamsV1ApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.getTeams(name, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
+         * Requires: `teams:write`
          * @summary Patch a team\'s data.
          * @param {number} teamId ID of the team to update
          * @param {PatchTeamDto} patchTeamDto Fields to update for the team
@@ -3785,15 +4027,16 @@ export const TeamsV1ApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.patchTeam(teamId, patchTeamDto, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
-         * @summary Remove a player from a team
+         * Requires: `teams:write`  The player\'s time on the roster is kept as history. 
+         * @summary Remove a player from a team\'s roster in an event
          * @param {number} teamId 
          * @param {number} playerId 
+         * @param {number} eventId The event whose roster this is about
          * @param {*} [options] Override http request option.
          * @throws {RequiredError}
          */
-        removePlayerFromTeam(teamId: number, playerId: number, options?: RawAxiosRequestConfig): AxiosPromise<TeamWithPlayersDto> {
-            return localVarFp.removePlayerFromTeam(teamId, playerId, options).then((request) => request(axios, basePath));
+        removePlayerFromTeam(teamId: number, playerId: number, eventId: number, options?: RawAxiosRequestConfig): AxiosPromise<TeamWithPlayersDto> {
+            return localVarFp.removePlayerFromTeam(teamId, playerId, eventId, options).then((request) => request(axios, basePath));
         },
     };
 };
@@ -3803,8 +4046,8 @@ export const TeamsV1ApiFactory = function (configuration?: Configuration, basePa
  */
 export class TeamsV1Api extends BaseAPI {
     /**
-     * 
-     * @summary Add a player to a team
+     * Requires: `teams:write`
+     * @summary Add a player to a team\'s roster in an event
      * @param {number} teamId 
      * @param {TeamPlayerLinkRequestDto} teamPlayerLinkRequestDto 
      * @param {*} [options] Override http request option.
@@ -3815,7 +4058,7 @@ export class TeamsV1Api extends BaseAPI {
     }
 
     /**
-     * 
+     * Requires: `teams:write`
      * @summary Create a new team
      * @param {NewTeamDto} newTeamDto New team details
      * @param {*} [options] Override http request option.
@@ -3826,18 +4069,19 @@ export class TeamsV1Api extends BaseAPI {
     }
 
     /**
-     * 
-     * @summary Get a team with all the players included
+     * Requires: `teams:read`
+     * @summary Get a team with its roster in one event
      * @param {number} teamId ID of the team
+     * @param {number} eventId The event whose roster this is about
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public getPlayersOnTeam(teamId: number, options?: RawAxiosRequestConfig) {
-        return TeamsV1ApiFp(this.configuration).getPlayersOnTeam(teamId, options).then((request) => request(this.axios, this.basePath));
+    public getPlayersOnTeam(teamId: number, eventId: number, options?: RawAxiosRequestConfig) {
+        return TeamsV1ApiFp(this.configuration).getPlayersOnTeam(teamId, eventId, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**
-     * 
+     * Requires: `teams:read`
      * @summary Get a team by ID
      * @param {number} teamId ID of the team
      * @param {*} [options] Override http request option.
@@ -3848,7 +4092,18 @@ export class TeamsV1Api extends BaseAPI {
     }
 
     /**
-     * 
+     * Requires: `teams:read`  One entry per event the team entered, with everyone ever on its roster and all its series. `joinedAt` and `leftAt` are null on the entry. 
+     * @summary Get a team\'s history across events
+     * @param {number} teamId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public getTeamHistory(teamId: number, options?: RawAxiosRequestConfig) {
+        return TeamsV1ApiFp(this.configuration).getTeamHistory(teamId, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Requires: `teams:read`
      * @summary Get all teams
      * @param {string} [name] Filter teams matching this name. Partial completions are allowed.
      * @param {*} [options] Override http request option.
@@ -3859,7 +4114,7 @@ export class TeamsV1Api extends BaseAPI {
     }
 
     /**
-     * 
+     * Requires: `teams:write`
      * @summary Patch a team\'s data.
      * @param {number} teamId ID of the team to update
      * @param {PatchTeamDto} patchTeamDto Fields to update for the team
@@ -3871,15 +4126,16 @@ export class TeamsV1Api extends BaseAPI {
     }
 
     /**
-     * 
-     * @summary Remove a player from a team
+     * Requires: `teams:write`  The player\'s time on the roster is kept as history. 
+     * @summary Remove a player from a team\'s roster in an event
      * @param {number} teamId 
      * @param {number} playerId 
+     * @param {number} eventId The event whose roster this is about
      * @param {*} [options] Override http request option.
      * @throws {RequiredError}
      */
-    public removePlayerFromTeam(teamId: number, playerId: number, options?: RawAxiosRequestConfig) {
-        return TeamsV1ApiFp(this.configuration).removePlayerFromTeam(teamId, playerId, options).then((request) => request(this.axios, this.basePath));
+    public removePlayerFromTeam(teamId: number, playerId: number, eventId: number, options?: RawAxiosRequestConfig) {
+        return TeamsV1ApiFp(this.configuration).removePlayerFromTeam(teamId, playerId, eventId, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

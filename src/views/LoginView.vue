@@ -63,8 +63,10 @@ async function handleLogin() {
         // Cookie is automatically stored by the browser
         // All future API calls via axiosInstance will include it
         router.push("/events");
-    } catch {
-        error.value = "Invalid username or password.";
+    } catch (e: any) {
+        error.value = e?.response
+            ? "Invalid username or password."
+            : "Server unreachable";
     } finally {
         loading.value = false;
     }
