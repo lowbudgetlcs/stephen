@@ -26,6 +26,26 @@ import { BASE_PATH, COLLECTION_FORMATS, BaseAPI, RequiredError, operationServerM
 export interface AccountLinkRequestDto {
     'accountId': number;
 }
+export interface AppKeyDto {
+    'id': number;
+    'name': string;
+    /**
+     * A contact for the App.
+     */
+    'owner': string;
+    'scopes': Array<Scope>;
+    'rateLimitPerMin': number;
+    /**
+     * First-party keys skip the App bulkhead.
+     */
+    'firstParty': boolean;
+    'createdAt': string;
+    'expiresAt'?: string | null;
+}
+export interface AppKeyScopesPatchDto {
+    'add'?: Array<Scope>;
+    'remove'?: Array<Scope>;
+}
 export interface ChangePasswordDto {
     'currentPassword': string;
     'newPassword': string;
@@ -224,6 +244,26 @@ export interface HistorySeriesDto {
 }
 
 
+export interface IssuedAppKeyDto {
+    'id': number;
+    'name': string;
+    /**
+     * A contact for the App.
+     */
+    'owner': string;
+    'scopes': Array<Scope>;
+    'rateLimitPerMin': number;
+    /**
+     * First-party keys skip the App bulkhead.
+     */
+    'firstParty': boolean;
+    'createdAt': string;
+    'expiresAt'?: string | null;
+    /**
+     * The plaintext key. It is shown only here.
+     */
+    'key': string;
+}
 export interface LoginDto {
     'username': string;
     'password': string;
@@ -241,6 +281,17 @@ export interface ModelError {
      * Identifies which conflict a `409` is, where a client needs to tell them apart. `CODE_LIMIT`: the per-game tournament code limit. 
      */
     'reason'?: string | null;
+}
+export interface NewAppKeyDto {
+    'name': string;
+    'owner': string;
+    /**
+     * Defaults to every `*:read` scope. `admin` can\'t be granted.
+     */
+    'scopes'?: Array<Scope>;
+    'rateLimitPerMin'?: number;
+    'firstParty'?: boolean;
+    'expiresAt'?: string | null;
 }
 export interface NewPlayerDto {
     'name': string;
@@ -262,6 +313,11 @@ export interface NewTeamDto {
      * The event to enter the team in. Leave it out to enter the team later.
      */
     'eventId'?: number | null;
+}
+export interface NewUserDto {
+    'username': string;
+    'password': string;
+    'roles': Array<Role>;
 }
 export interface PatchEventDto {
     /**
@@ -310,6 +366,10 @@ export interface PatchSeriesDto {
 export interface PatchTeamDto {
     'name'?: string;
     'logo'?: string;
+}
+export interface PatchUserDto {
+    'roles'?: Array<Role>;
+    'isActive'?: boolean;
 }
 export interface PlayerDto {
     'id': number;
@@ -475,6 +535,9 @@ export interface SeriesWithGamesDto {
 }
 
 
+export interface SetPasswordDto {
+    'password': string;
+}
 export interface TeamDto {
     'id': number;
     'name': string;
@@ -507,6 +570,12 @@ export interface TournamentCodeDto {
     'blueTeamId': number;
     'redTeamId': number;
     'createdAt': string;
+}
+export interface UserDto {
+    'id': number;
+    'username': string;
+    'roles': Array<Role>;
+    'isActive': boolean;
 }
 
 /**
@@ -753,6 +822,644 @@ export class AccountsV1Api extends BaseAPI {
      */
     public getRiotAccountDtoById(accountId: number, options?: RawAxiosRequestConfig) {
         return AccountsV1ApiFp(this.configuration).getRiotAccountDtoById(accountId, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+
+
+/**
+ * AdminAppKeysApi - axios parameter creator
+ */
+export const AdminAppKeysApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * Requires: `admin`, with a session  Applies on the key\'s next request. Repeating a call changes nothing. 
+         * @summary Add or remove a key\'s scopes
+         * @param {number} keyId 
+         * @param {AppKeyScopesPatchDto} appKeyScopesPatchDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        changeAppKeyScopes: async (keyId: number, appKeyScopesPatchDto: AppKeyScopesPatchDto, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'keyId' is not null or undefined
+            assertParamExists('changeAppKeyScopes', 'keyId', keyId)
+            // verify required parameter 'appKeyScopesPatchDto' is not null or undefined
+            assertParamExists('changeAppKeyScopes', 'appKeyScopesPatchDto', appKeyScopesPatchDto)
+            const localVarPath = `/admin/keys/{keyId}/scopes`
+                .replace(`{${"keyId"}}`, encodeURIComponent(String(keyId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PATCH', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication session required
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(appKeyScopesPatchDto, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Requires: `admin`, with a session  The response holds the plaintext `dny_…` key, the only time it\'s shown. Scopes default to every `*:read` and the rate limit to 60 a minute. `admin` can\'t be granted. 
+         * @summary Issue an App key
+         * @param {NewAppKeyDto} newAppKeyDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        issueAppKey: async (newAppKeyDto: NewAppKeyDto, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'newAppKeyDto' is not null or undefined
+            assertParamExists('issueAppKey', 'newAppKeyDto', newAppKeyDto)
+            const localVarPath = `/admin/keys`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication session required
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(newAppKeyDto, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Requires: `admin`, with a session  Keys that haven\'t been revoked, expired ones included. The plaintext key is never returned. 
+         * @summary List App keys
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listAppKeys: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/admin/keys`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication session required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Requires: `admin`, with a session  The key gets 401 from its next request. Revoking twice keeps the first time. 
+         * @summary Revoke an App key
+         * @param {number} keyId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        revokeAppKey: async (keyId: number, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'keyId' is not null or undefined
+            assertParamExists('revokeAppKey', 'keyId', keyId)
+            const localVarPath = `/admin/keys/{keyId}`
+                .replace(`{${"keyId"}}`, encodeURIComponent(String(keyId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'DELETE', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication session required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * AdminAppKeysApi - functional programming interface
+ */
+export const AdminAppKeysApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = AdminAppKeysApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * Requires: `admin`, with a session  Applies on the key\'s next request. Repeating a call changes nothing. 
+         * @summary Add or remove a key\'s scopes
+         * @param {number} keyId 
+         * @param {AppKeyScopesPatchDto} appKeyScopesPatchDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async changeAppKeyScopes(keyId: number, appKeyScopesPatchDto: AppKeyScopesPatchDto, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<Scope>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.changeAppKeyScopes(keyId, appKeyScopesPatchDto, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AdminAppKeysApi.changeAppKeyScopes']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Requires: `admin`, with a session  The response holds the plaintext `dny_…` key, the only time it\'s shown. Scopes default to every `*:read` and the rate limit to 60 a minute. `admin` can\'t be granted. 
+         * @summary Issue an App key
+         * @param {NewAppKeyDto} newAppKeyDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async issueAppKey(newAppKeyDto: NewAppKeyDto, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<IssuedAppKeyDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.issueAppKey(newAppKeyDto, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AdminAppKeysApi.issueAppKey']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Requires: `admin`, with a session  Keys that haven\'t been revoked, expired ones included. The plaintext key is never returned. 
+         * @summary List App keys
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listAppKeys(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<AppKeyDto>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listAppKeys(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AdminAppKeysApi.listAppKeys']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Requires: `admin`, with a session  The key gets 401 from its next request. Revoking twice keeps the first time. 
+         * @summary Revoke an App key
+         * @param {number} keyId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async revokeAppKey(keyId: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.revokeAppKey(keyId, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AdminAppKeysApi.revokeAppKey']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * AdminAppKeysApi - factory interface
+ */
+export const AdminAppKeysApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = AdminAppKeysApiFp(configuration)
+    return {
+        /**
+         * Requires: `admin`, with a session  Applies on the key\'s next request. Repeating a call changes nothing. 
+         * @summary Add or remove a key\'s scopes
+         * @param {number} keyId 
+         * @param {AppKeyScopesPatchDto} appKeyScopesPatchDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        changeAppKeyScopes(keyId: number, appKeyScopesPatchDto: AppKeyScopesPatchDto, options?: RawAxiosRequestConfig): AxiosPromise<Array<Scope>> {
+            return localVarFp.changeAppKeyScopes(keyId, appKeyScopesPatchDto, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Requires: `admin`, with a session  The response holds the plaintext `dny_…` key, the only time it\'s shown. Scopes default to every `*:read` and the rate limit to 60 a minute. `admin` can\'t be granted. 
+         * @summary Issue an App key
+         * @param {NewAppKeyDto} newAppKeyDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        issueAppKey(newAppKeyDto: NewAppKeyDto, options?: RawAxiosRequestConfig): AxiosPromise<IssuedAppKeyDto> {
+            return localVarFp.issueAppKey(newAppKeyDto, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Requires: `admin`, with a session  Keys that haven\'t been revoked, expired ones included. The plaintext key is never returned. 
+         * @summary List App keys
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listAppKeys(options?: RawAxiosRequestConfig): AxiosPromise<Array<AppKeyDto>> {
+            return localVarFp.listAppKeys(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Requires: `admin`, with a session  The key gets 401 from its next request. Revoking twice keeps the first time. 
+         * @summary Revoke an App key
+         * @param {number} keyId 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        revokeAppKey(keyId: number, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.revokeAppKey(keyId, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * AdminAppKeysApi - object-oriented interface
+ */
+export class AdminAppKeysApi extends BaseAPI {
+    /**
+     * Requires: `admin`, with a session  Applies on the key\'s next request. Repeating a call changes nothing. 
+     * @summary Add or remove a key\'s scopes
+     * @param {number} keyId 
+     * @param {AppKeyScopesPatchDto} appKeyScopesPatchDto 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public changeAppKeyScopes(keyId: number, appKeyScopesPatchDto: AppKeyScopesPatchDto, options?: RawAxiosRequestConfig) {
+        return AdminAppKeysApiFp(this.configuration).changeAppKeyScopes(keyId, appKeyScopesPatchDto, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Requires: `admin`, with a session  The response holds the plaintext `dny_…` key, the only time it\'s shown. Scopes default to every `*:read` and the rate limit to 60 a minute. `admin` can\'t be granted. 
+     * @summary Issue an App key
+     * @param {NewAppKeyDto} newAppKeyDto 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public issueAppKey(newAppKeyDto: NewAppKeyDto, options?: RawAxiosRequestConfig) {
+        return AdminAppKeysApiFp(this.configuration).issueAppKey(newAppKeyDto, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Requires: `admin`, with a session  Keys that haven\'t been revoked, expired ones included. The plaintext key is never returned. 
+     * @summary List App keys
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listAppKeys(options?: RawAxiosRequestConfig) {
+        return AdminAppKeysApiFp(this.configuration).listAppKeys(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Requires: `admin`, with a session  The key gets 401 from its next request. Revoking twice keeps the first time. 
+     * @summary Revoke an App key
+     * @param {number} keyId 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public revokeAppKey(keyId: number, options?: RawAxiosRequestConfig) {
+        return AdminAppKeysApiFp(this.configuration).revokeAppKey(keyId, options).then((request) => request(this.axios, this.basePath));
+    }
+}
+
+
+
+/**
+ * AdminUsersApi - axios parameter creator
+ */
+export const AdminUsersApiAxiosParamCreator = function (configuration?: Configuration) {
+    return {
+        /**
+         * Requires: `admin`, with a session  The password must be 8-128 characters, and the user needs at least one role. 
+         * @summary Create a user
+         * @param {NewUserDto} newUserDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createUser: async (newUserDto: NewUserDto, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'newUserDto' is not null or undefined
+            assertParamExists('createUser', 'newUserDto', newUserDto)
+            const localVarPath = `/admin/users`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication session required
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(newUserDto, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Requires: `admin`, with a session
+         * @summary List users
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listUsers: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/admin/users`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication session required
+
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Requires: `admin`, with a session  Only the fields given change. Deactivating a user signs them out everywhere. Admins can\'t change their own roles or deactivate themselves. 
+         * @summary Change a user\'s roles or active status
+         * @param {number} userId 
+         * @param {PatchUserDto} patchUserDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        patchUser: async (userId: number, patchUserDto: PatchUserDto, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userId' is not null or undefined
+            assertParamExists('patchUser', 'userId', userId)
+            // verify required parameter 'patchUserDto' is not null or undefined
+            assertParamExists('patchUser', 'patchUserDto', patchUserDto)
+            const localVarPath = `/admin/users/{userId}`
+                .replace(`{${"userId"}}`, encodeURIComponent(String(userId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'PATCH', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication session required
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(patchUserDto, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
+         * Requires: `admin`, with a session  Sets a temporary password (8-128 characters) and signs the user out everywhere. 
+         * @summary Set a temporary password
+         * @param {number} userId 
+         * @param {SetPasswordDto} setPasswordDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        resetUserPassword: async (userId: number, setPasswordDto: SetPasswordDto, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'userId' is not null or undefined
+            assertParamExists('resetUserPassword', 'userId', userId)
+            // verify required parameter 'setPasswordDto' is not null or undefined
+            assertParamExists('resetUserPassword', 'setPasswordDto', setPasswordDto)
+            const localVarPath = `/admin/users/{userId}/password`
+                .replace(`{${"userId"}}`, encodeURIComponent(String(userId)));
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+            // authentication session required
+
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+            localVarHeaderParameter['Accept'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(setPasswordDto, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+    }
+};
+
+/**
+ * AdminUsersApi - functional programming interface
+ */
+export const AdminUsersApiFp = function(configuration?: Configuration) {
+    const localVarAxiosParamCreator = AdminUsersApiAxiosParamCreator(configuration)
+    return {
+        /**
+         * Requires: `admin`, with a session  The password must be 8-128 characters, and the user needs at least one role. 
+         * @summary Create a user
+         * @param {NewUserDto} newUserDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async createUser(newUserDto: NewUserDto, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.createUser(newUserDto, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AdminUsersApi.createUser']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Requires: `admin`, with a session
+         * @summary List users
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async listUsers(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<Array<UserDto>>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.listUsers(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AdminUsersApi.listUsers']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Requires: `admin`, with a session  Only the fields given change. Deactivating a user signs them out everywhere. Admins can\'t change their own roles or deactivate themselves. 
+         * @summary Change a user\'s roles or active status
+         * @param {number} userId 
+         * @param {PatchUserDto} patchUserDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async patchUser(userId: number, patchUserDto: PatchUserDto, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<UserDto>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.patchUser(userId, patchUserDto, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AdminUsersApi.patchUser']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
+         * Requires: `admin`, with a session  Sets a temporary password (8-128 characters) and signs the user out everywhere. 
+         * @summary Set a temporary password
+         * @param {number} userId 
+         * @param {SetPasswordDto} setPasswordDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async resetUserPassword(userId: number, setPasswordDto: SetPasswordDto, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<void>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.resetUserPassword(userId, setPasswordDto, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['AdminUsersApi.resetUserPassword']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+    }
+};
+
+/**
+ * AdminUsersApi - factory interface
+ */
+export const AdminUsersApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
+    const localVarFp = AdminUsersApiFp(configuration)
+    return {
+        /**
+         * Requires: `admin`, with a session  The password must be 8-128 characters, and the user needs at least one role. 
+         * @summary Create a user
+         * @param {NewUserDto} newUserDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        createUser(newUserDto: NewUserDto, options?: RawAxiosRequestConfig): AxiosPromise<UserDto> {
+            return localVarFp.createUser(newUserDto, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Requires: `admin`, with a session
+         * @summary List users
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        listUsers(options?: RawAxiosRequestConfig): AxiosPromise<Array<UserDto>> {
+            return localVarFp.listUsers(options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Requires: `admin`, with a session  Only the fields given change. Deactivating a user signs them out everywhere. Admins can\'t change their own roles or deactivate themselves. 
+         * @summary Change a user\'s roles or active status
+         * @param {number} userId 
+         * @param {PatchUserDto} patchUserDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        patchUser(userId: number, patchUserDto: PatchUserDto, options?: RawAxiosRequestConfig): AxiosPromise<UserDto> {
+            return localVarFp.patchUser(userId, patchUserDto, options).then((request) => request(axios, basePath));
+        },
+        /**
+         * Requires: `admin`, with a session  Sets a temporary password (8-128 characters) and signs the user out everywhere. 
+         * @summary Set a temporary password
+         * @param {number} userId 
+         * @param {SetPasswordDto} setPasswordDto 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        resetUserPassword(userId: number, setPasswordDto: SetPasswordDto, options?: RawAxiosRequestConfig): AxiosPromise<void> {
+            return localVarFp.resetUserPassword(userId, setPasswordDto, options).then((request) => request(axios, basePath));
+        },
+    };
+};
+
+/**
+ * AdminUsersApi - object-oriented interface
+ */
+export class AdminUsersApi extends BaseAPI {
+    /**
+     * Requires: `admin`, with a session  The password must be 8-128 characters, and the user needs at least one role. 
+     * @summary Create a user
+     * @param {NewUserDto} newUserDto 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public createUser(newUserDto: NewUserDto, options?: RawAxiosRequestConfig) {
+        return AdminUsersApiFp(this.configuration).createUser(newUserDto, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Requires: `admin`, with a session
+     * @summary List users
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public listUsers(options?: RawAxiosRequestConfig) {
+        return AdminUsersApiFp(this.configuration).listUsers(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Requires: `admin`, with a session  Only the fields given change. Deactivating a user signs them out everywhere. Admins can\'t change their own roles or deactivate themselves. 
+     * @summary Change a user\'s roles or active status
+     * @param {number} userId 
+     * @param {PatchUserDto} patchUserDto 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public patchUser(userId: number, patchUserDto: PatchUserDto, options?: RawAxiosRequestConfig) {
+        return AdminUsersApiFp(this.configuration).patchUser(userId, patchUserDto, options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * Requires: `admin`, with a session  Sets a temporary password (8-128 characters) and signs the user out everywhere. 
+     * @summary Set a temporary password
+     * @param {number} userId 
+     * @param {SetPasswordDto} setPasswordDto 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     */
+    public resetUserPassword(userId: number, setPasswordDto: SetPasswordDto, options?: RawAxiosRequestConfig) {
+        return AdminUsersApiFp(this.configuration).resetUserPassword(userId, setPasswordDto, options).then((request) => request(this.axios, this.basePath));
     }
 }
 

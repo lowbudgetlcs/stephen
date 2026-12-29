@@ -65,9 +65,9 @@ const { status, data } = await apiInstance.addPlayer(
 |**400** | Malformed request body |  -  |
 |**409** | Player name or Discord id already belongs to another player |  -  |
 |**422** | Invalid name or Discord id |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -120,9 +120,9 @@ const { status, data } = await apiInstance.getPlayerById(
 |-------------|-------------|------------------|
 |**200** | Player found |  -  |
 |**404** | Player not found |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 |**0** | Unexpected error |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -176,9 +176,9 @@ const { status, data } = await apiInstance.getPlayerByIdWithTeams(
 |-------------|-------------|------------------|
 |**200** | Player found |  -  |
 |**404** | Player not found |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 |**0** | Unexpected error |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -232,9 +232,9 @@ const { status, data } = await apiInstance.getPlayerHistory(
 |-------------|-------------|------------------|
 |**200** | The player\&#39;s history, newest event first |  -  |
 |**404** | Player not found |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
 
@@ -286,9 +286,9 @@ const { status, data } = await apiInstance.getPlayers(
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 |**200** | List of all players |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 |**0** | Unexpected error |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -348,9 +348,9 @@ const { status, data } = await apiInstance.linkAccountToPlayer(
 |**400** | Invalid input |  -  |
 |**404** | Player or Riot account not found |  -  |
 |**409** | Riot account already assigned to another player |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 |**0** | Unexpected error |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -411,9 +411,9 @@ const { status, data } = await apiInstance.patchPlayer(
 |**404** | Player not found |  -  |
 |**409** | Player name or Discord id already belongs to another player |  -  |
 |**422** | Invalid name or Discord id |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 |**0** | Unexpected error |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)
@@ -470,9 +470,9 @@ const { status, data } = await apiInstance.removeAccountFromPlayer(
 |-------------|-------------|------------------|
 |**200** | Riot account removed from player |  -  |
 |**404** | Player or account not found |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
-|**403** |  |  -  |
-|**429** |  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
+|**403** | The credential is valid but lacks the scope this operation requires. |  -  |
+|**429** | Rate limited. Retry after the number of seconds in &#x60;Retry-After&#x60;. |  * Retry-After -  <br>  |
 |**0** | Unexpected error |  -  |
 
 [[Back to top]](#) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to Model list]](../README.md#documentation-for-models) [[Back to README]](../README.md)

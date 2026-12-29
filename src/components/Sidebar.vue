@@ -21,6 +21,14 @@
             >
                 Players
             </router-link>
+            <router-link
+                v-if="hasScope(Scope.Admin)"
+                to="/admin"
+                class="nav-item"
+                active-class="active"
+            >
+                Admin
+            </router-link>
         </nav>
 
         <div class="sidebar-footer">

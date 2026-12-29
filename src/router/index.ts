@@ -33,6 +33,12 @@ const routes = [
     meta: { scope: Scope.PlayersRead },
   },
   {
+    path: "/admin",
+    name: "admin",
+    component: () => import("../views/AdminView.vue"),
+    meta: { scope: Scope.Admin },
+  },
+  {
     path: "/account/password",
     name: "password",
     component: () => import("../views/ChangePasswordView.vue"),
@@ -70,9 +76,11 @@ router.beforeEach(async (to) => {
     }
   }
 
-  // The password page is the one page that needs no scope.
+  // Without the page's scope, go to Events, or to the password page, which needs none.
   const scope = to.meta.scope as Scope | undefined;
-  if (scope && !hasScope(scope)) return { name: "password" };
+  if (scope && !hasScope(scope)) {
+    return { name: hasScope(Scope.EventsRead) ? "events" : "password" };
+  }
 
   return true;
 });

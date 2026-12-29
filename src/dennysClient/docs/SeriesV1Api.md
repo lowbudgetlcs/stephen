@@ -65,7 +65,7 @@ const { status, data } = await apiInstance.addSeriesToEvent(
 |-------------|-------------|------------------|
 |**201** | Series created |  -  |
 |**400** | The request body is not valid JSON. |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
 |**404** | Event or team not found |  -  |
 |**409** | Invalid resource state  Possible reasons: - One or more teams are not in this event.  Note that repeat series between the same two teams are supported — two teams may legitimately meet more than once inside one stage.  |  -  |
 |**415** | The request carried a body without &#x60;Content-Type: application/json&#x60;.  |  -  |
@@ -132,7 +132,7 @@ const { status, data } = await apiInstance.createGame(
 |**409** | The series already holds the maximum of 2 tournament codes for the current game. Riot was not called. The body\&#39;s &#x60;reason&#x60; is &#x60;CODE_LIMIT&#x60;.  Record a result to reset the allowance — either report the game that was played, or play a custom game and report the winner.  |  -  |
 |**502** | Riot rejected the request in a way that will not succeed on a retry, for example a bad or unauthorised API key. Do not retry; fall back to a custom game if a code is needed to play.  |  -  |
 |**503** | Riot could not be reached, or rate-limited us (429 or 5xx). The request is worth retrying shortly.  |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
 |**415** | The request carried a body without &#x60;Content-Type: application/json&#x60;.  |  -  |
 |**500** | The series has no parent event, Riot returned an empty list of codes, or the code could not be persisted.  |  -  |
 
@@ -304,7 +304,7 @@ const { status, data } = await apiInstance.patchSeries(
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 |**200** | Series updated |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
 |**404** | Series not found |  -  |
 |**415** | The request carried a body without &#x60;Content-Type: application/json&#x60;.  |  -  |
 |**422** | Invalid combination of fields.  Possible reasons: - Both &#x60;winnerTeamId&#x60; and &#x60;doubleLoss: true&#x60; were given. - &#x60;winnerTeamId&#x60; or &#x60;doubleLoss&#x60; was given with a status other than &#x60;COMPLETE&#x60;. - &#x60;winnerTeamId&#x60; is not a participant in the series.  |  -  |
@@ -364,7 +364,7 @@ const { status, data } = await apiInstance.refreshSeriesFromCode(
 |-------------|-------------|------------------|
 |**201** | Riot had a game and it was recorded. The returned series includes it in &#x60;games&#x60;.  |  -  |
 |**200** | Nothing to add — **not** a failure. Either Riot has no game for this code yet, or the code already had a result recorded. The series is returned unchanged; do not retry on a timer without a reason to think the game has since finished.  |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
 |**404** | Series not found, the tournament code was not found, or the code belongs to a different series.  |  -  |
 |**415** | The request carried a body without &#x60;Content-Type: application/json&#x60;.  |  -  |
 |**422** | Both &#x60;tournamentCodeId&#x60; and &#x60;shortcode&#x60; were given, or neither was. Exactly one is required.  |  -  |
@@ -422,7 +422,7 @@ const { status, data } = await apiInstance.removeSeriesFromEvent(
 | Status code | Description | Response headers |
 |-------------|-------------|------------------|
 |**200** | Series removed from event |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
 |**404** | Event not found, series not found, or the series is not part of this event. A series may only be deleted through the event it belongs to.  |  -  |
 |**409** | The series has tournament codes or games recorded against it and cannot be deleted. A tournament code is a real Riot artifact and may already have player stats keyed on its shortcode. Complete the series instead.  |  -  |
 
@@ -481,7 +481,7 @@ const { status, data } = await apiInstance.reportSeriesResult(
 |-------------|-------------|------------------|
 |**201** | Result recorded |  -  |
 |**200** | The targeted code already had a result. The existing game is returned and nothing was written.  |  -  |
-|**401** | No valid session cookie or bearer token was supplied. Applies to every operation under &#x60;/api/v1&#x60;.  |  -  |
+|**401** | No credential, or a session or key that is wrong, expired or revoked. Past 30 of these a minute from one address, the answer is 429 instead.  |  -  |
 |**404** | Series not found, the tournament code was not found, or the code belongs to a different series.  |  -  |
 |**415** | The request carried a body without &#x60;Content-Type: application/json&#x60;.  |  -  |
 |**422** | Invalid combination of fields.  Possible reasons: - Both &#x60;tournamentCodeId&#x60; and &#x60;shortcode&#x60; were given. - &#x60;winnerTeamId&#x60; is missing. - &#x60;winnerTeamId&#x60; is not a participant in the series. - &#x60;loserTeamId&#x60; contradicts &#x60;winnerTeamId&#x60;.  |  -  |
