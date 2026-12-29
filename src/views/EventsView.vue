@@ -872,6 +872,13 @@
                         <button class="small-btn" @click="openPatchTeam">
                             Edit
                         </button>
+                        <button
+                            class="remove-player-btn"
+                            :disabled="modalLoading"
+                            @click="removeTeamFromEvent"
+                        >
+                            Remove from event
+                        </button>
                         <span class="team-id-badge"
                             >ID: {{ selectedTeam?.id }}</span
                         >
@@ -908,6 +915,23 @@
                         </div>
                     </div>
                     <p v-else class="empty">No players on this team.</p>
+                    <div
+                        v-for="o in otherTeams"
+                        :key="`${o.team.id}-${o.event.id}`"
+                        class="selected-team-preview"
+                    >
+                        <span>
+                            {{ o.player.name }} is still on
+                            {{ o.team.name }} ({{ o.event.name }})
+                        </span>
+                        <button
+                            class="small-btn team-match-use"
+                            :disabled="modalLoading"
+                            @click="pendingTransfer = o"
+                        >
+                            Move to {{ selectedTeam?.name }}
+                        </button>
+                    </div>
                 </template>
 
                 <!-- Add Player to Team -->
@@ -922,7 +946,8 @@
                         <div
                             v-if="
                                 playerDropdownOpen &&
-                                filteredAvailablePlayers.length
+                                (filteredAvailablePlayers.length ||
+                                    canCreatePlayer)
                             "
                             class="autocomplete-dropdown"
                         >
@@ -935,17 +960,17 @@
                                 <span>{{ player.name }}</span>
                                 <span class="player-id">#{{ player.id }}</span>
                             </div>
+                            <div
+                                v-if="canCreatePlayer"
+                                class="autocomplete-item"
+                                @mousedown.prevent="createPlayerAndAdd"
+                            >
+                                <span
+                                    >+ Create "{{ playerSearchQuery.trim() }}"
+                                    and add</span
+                                >
+                            </div>
                         </div>
-                        <p
-                            v-if="
-                                playerDropdownOpen &&
-                                playerSearchQuery &&
-                                !filteredAvailablePlayers.length
-                            "
-                            class="empty autocomplete-empty"
-                        >
-                            No players found.
-                        </p>
                     </div>
                 </div>
 
@@ -957,6 +982,37 @@
                 </div>
             </div>
         </div>
+
+        <ConfirmModal
+            :open="!!pendingTransfer"
+            title="Confirm Transfer"
+            :confirm-label="
+                selectedTeam ? `Move to ${selectedTeam.name}` : 'Move'
+            "
+            danger
+            @confirm="confirmMoveFromOtherTeam"
+            @cancel="pendingTransfer = null"
+        >
+            <template v-if="pendingTransfer">
+                Move
+                <strong class="transfer-tag transfer-tag-player">{{
+                    pendingTransfer.player.name
+                }}</strong>
+                from
+                <strong class="transfer-tag transfer-tag-outgoing">{{
+                    pendingTransfer.team.name
+                }}</strong>
+                to
+                <strong class="transfer-tag transfer-tag-incoming">{{
+                    selectedTeam?.name
+                }}</strong
+                >? They can't return to
+                <strong class="transfer-tag transfer-tag-outgoing">{{
+                    pendingTransfer.team.name
+                }}</strong>
+                this season.
+            </template>
+        </ConfirmModal>
 
         <!-- Patch Team Modal -->
         <div
@@ -1004,6 +1060,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
+import ConfirmModal from "../components/ConfirmModal.vue";
 import {
     eventApi,
     eventGroupEventsApi,
@@ -1016,7 +1073,9 @@ import {
     EventStatus,
     EventStage,
     SeriesStatus,
+    type EventDto,
     type SeriesDto,
+    type TeamDto,
 } from "../dennysClient/api";
 
 //  State
@@ -1083,6 +1142,11 @@ const filteredAvailablePlayers = computed(() => {
     );
 });
 
+const canCreatePlayer = computed(() => {
+    const q = playerSearchQuery.value.trim().toLowerCase();
+    return !!q && !allPlayers.value.some((p) => p.name.toLowerCase() === q);
+});
+
 const filteredAllTeams = computed(() => {
     const q = teamSearchQuery.value.toLowerCase().trim();
     const selectedIds = selectedExistingTeams.value.map((t) => t.id);
@@ -1116,6 +1180,9 @@ const selectedTeam = ref<any>(null);
 const teamPlayers = ref<any[]>([]);
 const teamPlayersLoading = ref(false);
 const teamPlayersError = ref("");
+// Teams this season that a player dennys refused to add is still on (a transfer).
+type OtherTeam = { player: any; team: TeamDto; event: EventDto };
+const otherTeams = ref<OtherTeam[]>([]);
 
 const seriesFilterTeamId = ref<number | null>(null);
 const seriesFilterStage = ref<string | null>(null);
@@ -1508,6 +1575,7 @@ async function openTeamDetail(team: any) {
     if (!selectedEventId.value) return;
     selectedTeam.value = team;
     teamPlayers.value = [];
+    otherTeams.value = [];
     playerSearchQuery.value = "";
     playerDropdownOpen.value = false;
     modalError.value = "";
@@ -1536,6 +1604,7 @@ async function addPlayerToTeam(player: any) {
     playerSearchQuery.value = "";
     playerDropdownOpen.value = false;
     modalLoading.value = true;
+    otherTeams.value = [];
     modalError.value = "";
     try {
         await teamApi.addPlayerToTeam(selectedTeam.value.id, {
@@ -1548,6 +1617,103 @@ async function addPlayerToTeam(player: any) {
             e,
             "Failed to add player to team.",
         );
+        if (e?.response?.data?.reason === "ALREADY_ROSTERED")
+            await findOtherTeams(player);
+    } finally {
+        modalLoading.value = false;
+    }
+}
+
+//  Dennys allows one team per season, so a transfer has to leave the old team first
+async function findOtherTeams(player: any) {
+    const teamId = selectedTeam.value.id;
+    const groupId = selectedEvent.value?.eventGroupId;
+    try {
+        const res = await playerApi.getPlayerHistory(player.id);
+        const season = res.data.filter(
+            (h) =>
+                h.joinedAt &&
+                (h.event.id === selectedEventId.value ||
+                    (groupId != null && h.eventGroup?.id === groupId)),
+        );
+        // Moving them would only take them off their team: dennys refuses a return.
+        if (season.some((h) => h.team.id === teamId && h.leftAt)) {
+            modalError.value = `${player.name} left this team for another one this season and can't return.`;
+            return;
+        }
+        otherTeams.value = season
+            .filter((h) => !h.leftAt && h.team.id !== teamId)
+            .map((h) => ({ player, team: h.team, event: h.event }));
+    } catch {
+        // Only a hint; dennys' refusal is already shown.
+    }
+}
+
+const pendingTransfer = ref<OtherTeam | null>(null);
+
+async function confirmMoveFromOtherTeam() {
+    const o = pendingTransfer.value;
+    pendingTransfer.value = null;
+    if (!o) return;
+    await moveFromOtherTeam(o);
+}
+
+async function moveFromOtherTeam(o: OtherTeam) {
+    modalLoading.value = true;
+    modalError.value = "";
+    try {
+        await teamApi.removePlayerFromTeam(o.team.id, o.player.id, o.event.id);
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(
+            e,
+            `Failed to remove ${o.player.name} from ${o.team.name}.`,
+        );
+        modalLoading.value = false;
+        return;
+    }
+    await addPlayerToTeam(o.player);
+}
+async function createPlayerAndAdd() {
+    const name = playerSearchQuery.value.trim();
+    modalLoading.value = true;
+    modalError.value = "";
+    try {
+        const res = await playerApi.addPlayer({ name });
+        allPlayers.value.push(res.data);
+        modalLoading.value = false;
+        await addPlayerToTeam(res.data);
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(e, "Failed to create player.");
+        modalLoading.value = false;
+    }
+}
+
+async function removeTeamFromEvent() {
+    const team = selectedTeam.value;
+    if (!selectedEventId.value || !team) return;
+    const seriesCount = series.value.filter((s: any) =>
+        s.teamIds.includes(team.id),
+    ).length;
+    const warning = seriesCount
+        ? ` Their ${seriesCount} series stay in the event.`
+        : "";
+    const eventName = selectedEvent.value?.name;
+    if (!confirm(`Remove ${team.name} from ${eventName}?${warning}`)) return;
+    modalLoading.value = true;
+    modalError.value = "";
+    try {
+        await eventApi.removeTeamFromEvent(selectedEventId.value, team.id);
+        showTeamDetail.value = false;
+        await reloadCurrentEvent();
+    } catch (e: any) {
+        if (e?.response?.status === 409) {
+            modalError.value = `'${team.name}' has series in event '${eventName}'.`;
+        } else {
+            modalError.value = getApiErrorMessage(
+                e,
+                "Failed to remove team from event.",
+            );
+        }
     } finally {
         modalLoading.value = false;
     }
@@ -2566,6 +2732,28 @@ h3 {
     .event-content {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+.transfer-tag {
+    display: inline-block;
+    padding: 0.05rem 0.4rem;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+.transfer-tag-player {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.transfer-tag-outgoing {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.transfer-tag-incoming {
+    background: #dcfce7;
+    color: #15803d;
 }
 
 @media (max-width: 600px) {
