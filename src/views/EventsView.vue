@@ -899,12 +899,16 @@
                             :key="player.id"
                             class="player-item"
                         >
-                            <div class="player-info">
+                            <button
+                                type="button"
+                                class="player-info player-link"
+                                @click="detailPlayerId = player.id"
+                            >
                                 <span class="player-name">{{
                                     player.name
                                 }}</span>
                                 <span class="player-id">#{{ player.id }}</span>
-                            </div>
+                            </button>
                             <button
                                 class="remove-player-btn"
                                 :disabled="modalLoading"
@@ -983,6 +987,13 @@
             </div>
         </div>
 
+        <PlayerDetailModal
+            v-if="detailPlayerId"
+            :player-id="detailPlayerId"
+            @close="detailPlayerId = null"
+            @changed="selectedTeam && openTeamDetail(selectedTeam)"
+        />
+
         <ConfirmModal
             :open="!!pendingTransfer"
             title="Confirm Transfer"
@@ -1060,6 +1071,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
+import PlayerDetailModal from "../components/PlayerDetailModal.vue";
 import ConfirmModal from "../components/ConfirmModal.vue";
 import {
     eventApi,
@@ -1183,6 +1195,7 @@ const teamPlayersError = ref("");
 // Teams this season that a player dennys refused to add is still on (a transfer).
 type OtherTeam = { player: any; team: TeamDto; event: EventDto };
 const otherTeams = ref<OtherTeam[]>([]);
+const detailPlayerId = ref<number | null>(null);
 
 const seriesFilterTeamId = ref<number | null>(null);
 const seriesFilterStage = ref<string | null>(null);
@@ -2667,6 +2680,21 @@ h3 {
 
 .player-name {
     font-weight: 600;
+}
+
+.player-link {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.player-link:hover .player-name {
+    color: #2563eb;
+    text-decoration: underline;
 }
 
 .player-id {
