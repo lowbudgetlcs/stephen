@@ -917,18 +917,19 @@
                     <p v-else class="empty">No players on this team.</p>
                     <div
                         v-for="o in otherTeams"
-                        :key="`${o.player.id}-${o.team.id}`"
+                        :key="`${o.team.id}-${o.event.id}`"
                         class="selected-team-preview"
                     >
                         <span>
-                            {{ o.player.name }} is still on {{ o.team.name }}
+                            {{ o.player.name }} is still on
+                            {{ o.team.name }} ({{ o.event.name }})
                         </span>
                         <button
                             class="small-btn team-match-use"
                             :disabled="modalLoading"
                             @click="pendingTransfer = o"
                         >
-                            Remove from {{ o.team.name }}
+                            Move to {{ selectedTeam?.name }}
                         </button>
                     </div>
                 </template>
@@ -1072,7 +1073,9 @@ import {
     EventStatus,
     EventStage,
     SeriesStatus,
+    type EventDto,
     type SeriesDto,
+    type TeamDto,
 } from "../dennysClient/api";
 
 //  State
@@ -1177,8 +1180,9 @@ const selectedTeam = ref<any>(null);
 const teamPlayers = ref<any[]>([]);
 const teamPlayersLoading = ref(false);
 const teamPlayersError = ref("");
-// Other teams in this event that a just-added player is still on (a transfer).
-const otherTeams = ref<{ player: any; team: any }[]>([]);
+// Teams this season that a player dennys refused to add is still on (a transfer).
+type OtherTeam = { player: any; team: TeamDto; event: EventDto };
+const otherTeams = ref<OtherTeam[]>([]);
 
 const seriesFilterTeamId = ref<number | null>(null);
 const seriesFilterStage = ref<string | null>(null);
@@ -1600,6 +1604,7 @@ async function addPlayerToTeam(player: any) {
     playerSearchQuery.value = "";
     playerDropdownOpen.value = false;
     modalLoading.value = true;
+    otherTeams.value = [];
     modalError.value = "";
     try {
         await teamApi.addPlayerToTeam(selectedTeam.value.id, {
@@ -1612,30 +1617,61 @@ async function addPlayerToTeam(player: any) {
             e,
             "Failed to add player to team.",
         );
-        return;
+        if (e?.response?.data?.reason === "ALREADY_ROSTERED")
+            await findOtherTeams(player);
     } finally {
         modalLoading.value = false;
     }
+}
+
+//  Dennys allows one team per season, so a transfer has to leave the old team first
+async function findOtherTeams(player: any) {
+    const teamId = selectedTeam.value.id;
+    const groupId = selectedEvent.value?.eventGroupId;
     try {
-        const res = await playerApi.getPlayerByIdWithTeams(player.id);
-        const stillOn = (res.data.teams ?? []).filter(
-            (t) =>
-                t.id !== selectedTeam.value?.id &&
-                t.eventId === selectedEventId.value,
+        const res = await playerApi.getPlayerHistory(player.id);
+        const season = res.data.filter(
+            (h) =>
+                h.joinedAt &&
+                (h.event.id === selectedEventId.value ||
+                    (groupId != null && h.eventGroup?.id === groupId)),
         );
-        otherTeams.value.push(...stillOn.map((team) => ({ player, team })));
+        // Moving them would only take them off their team: dennys refuses a return.
+        if (season.some((h) => h.team.id === teamId && h.leftAt)) {
+            modalError.value = `${player.name} left this team for another one this season and can't return.`;
+            return;
+        }
+        otherTeams.value = season
+            .filter((h) => !h.leftAt && h.team.id !== teamId)
+            .map((h) => ({ player, team: h.team, event: h.event }));
     } catch {
-        // Only a hint; the add itself already succeeded.
+        // Only a hint; dennys' refusal is already shown.
     }
 }
 
-const pendingTransfer = ref<{ player: any; team: any } | null>(null);
+const pendingTransfer = ref<OtherTeam | null>(null);
 
 async function confirmMoveFromOtherTeam() {
     const o = pendingTransfer.value;
     pendingTransfer.value = null;
     if (!o) return;
-    await removeFromOtherTeam(o);
+    await moveFromOtherTeam(o);
+}
+
+async function moveFromOtherTeam(o: OtherTeam) {
+    modalLoading.value = true;
+    modalError.value = "";
+    try {
+        await teamApi.removePlayerFromTeam(o.team.id, o.player.id, o.event.id);
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(
+            e,
+            `Failed to remove ${o.player.name} from ${o.team.name}.`,
+        );
+        modalLoading.value = false;
+        return;
+    }
+    await addPlayerToTeam(o.player);
 }
 async function createPlayerAndAdd() {
     const name = playerSearchQuery.value.trim();
@@ -1648,27 +1684,6 @@ async function createPlayerAndAdd() {
         await addPlayerToTeam(res.data);
     } catch (e: any) {
         modalError.value = getApiErrorMessage(e, "Failed to create player.");
-        modalLoading.value = false;
-    }
-}
-
-async function removeFromOtherTeam(o: { player: any; team: any }) {
-    if (!selectedEventId.value) return;
-    modalLoading.value = true;
-    modalError.value = "";
-    try {
-        await teamApi.removePlayerFromTeam(
-            o.team.id,
-            o.player.id,
-            selectedEventId.value,
-        );
-        otherTeams.value = otherTeams.value.filter((x) => x !== o);
-    } catch (e: any) {
-        modalError.value = getApiErrorMessage(
-            e,
-            `Failed to remove ${o.player.name} from ${o.team.name}.`,
-        );
-    } finally {
         modalLoading.value = false;
     }
 }
