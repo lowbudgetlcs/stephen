@@ -1,17 +1,28 @@
 import { ref } from "vue";
+import { authApi } from "../api";
+import type { MeDto, Scope } from "../dennysClient/api";
 
-const username = ref<string | null>(sessionStorage.getItem("username"));
+const user = ref<MeDto | null>(null);
 
 export function useAuth() {
-  function setUser(name: string) {
-    username.value = name;
-    sessionStorage.setItem("username", name);
+  async function loadUser() {
+    user.value = (await authApi.me()).data;
   }
 
   function clearUser() {
-    username.value = null;
-    sessionStorage.removeItem("username");
+    user.value = null;
   }
 
-  return { username, setUser, clearUser };
+  function hasScope(scope: Scope) {
+    return user.value?.scopes.includes(scope) ?? false;
+  }
+
+  return { user, loadUser, clearUser, hasScope };
+}
+
+export function authErrorMessage(e: any): string {
+  if (e?.response?.status === 429) {
+    return "Too many attempts. Wait a minute and try again.";
+  }
+  return e?.response?.data?.message ?? "Could not reach the server. Try again.";
 }

@@ -20,7 +20,11 @@
                 </select>
             </div>
 
-            <button class="action-btn" @click="showCreateEvent = true">
+            <button
+                v-if="hasScope(Scope.EventsWrite)"
+                class="action-btn"
+                @click="showCreateEvent = true"
+            >
                 + New Event
             </button>
             <button
@@ -95,6 +99,7 @@
                         <div class="panel-header">
                             <h2>Event Details</h2>
                             <button
+                                v-if="hasScope(Scope.EventsWrite)"
                                 class="small-btn"
                                 :disabled="loading"
                                 @click="showEditState = true"
@@ -131,6 +136,7 @@
                         <div class="panel-header">
                             <h2>Teams</h2>
                             <button
+                                v-if="hasScope(Scope.EventsWrite) && hasScope(Scope.TeamsWrite)"
                                 class="small-btn"
                                 :disabled="loading"
                                 @click="openAddTeamModal"
@@ -181,6 +187,7 @@
                                         </option>
                                     </select>
                                     <button
+                                        v-if="hasScope(Scope.EventsWrite)"
                                         class="small-btn"
                                         :disabled="loading"
                                         @click="openCreateSeries"
@@ -259,6 +266,7 @@
                                         </td>
                                         <td>
                                             <button
+                                                v-if="hasScope(Scope.SeriesWrite)"
                                                 class="small-btn"
                                                 @click="openSeriesStatus(s)"
                                             >
@@ -869,7 +877,11 @@
                 <div class="modal-header-row">
                     <h2>{{ selectedTeam?.name }}</h2>
                     <div class="header-actions">
-                        <button class="small-btn" @click="openPatchTeam">
+                        <button
+                            v-if="hasScope(Scope.TeamsWrite)"
+                            class="small-btn"
+                            @click="openPatchTeam"
+                        >
                             Edit
                         </button>
                         <button
@@ -910,6 +922,7 @@
                                 <span class="player-id">#{{ player.id }}</span>
                             </button>
                             <button
+                                v-if="hasScope(Scope.TeamsWrite)"
                                 class="remove-player-btn"
                                 :disabled="modalLoading"
                                 @click="removePlayerFromTeam(player)"
@@ -939,8 +952,8 @@
                 </template>
 
                 <!-- Add Player to Team -->
-                <h3>Add Player</h3>
-                <div class="form-group">
+                <h3 v-if="hasScope(Scope.TeamsWrite)">Add Player</h3>
+                <div v-if="hasScope(Scope.TeamsWrite)" class="form-group">
                     <div class="autocomplete-wrapper">
                         <input
                             v-model="playerSearchQuery"
@@ -1081,14 +1094,18 @@ import {
     playerApi,
     getApiErrorMessage,
 } from "../api";
+import { useAuth } from "../composables/useAuth";
 import {
     EventStatus,
     EventStage,
+    Scope,
     SeriesStatus,
     type EventDto,
     type SeriesDto,
     type TeamDto,
 } from "../dennysClient/api";
+
+const { hasScope } = useAuth();
 
 //  State
 const isRefreshing = ref(false);

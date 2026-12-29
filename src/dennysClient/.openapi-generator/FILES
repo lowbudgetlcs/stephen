@@ -7,12 +7,12 @@ common.ts
 configuration.ts
 docs/AccountLinkRequestDto.md
 docs/AccountsV1Api.md
-docs/AuthenticationApi.md
+docs/AuthApi.md
+docs/ChangePasswordDto.md
 docs/CreateEventDto.md
 docs/CreateEventGroupDto.md
 docs/CreateGameDto.md
 docs/CreateSeriesDto.md
-docs/CreateTokenDto.md
 docs/Error.md
 docs/EventAddTeamDto.md
 docs/EventDto.md
@@ -29,6 +29,8 @@ docs/GameDto.md
 docs/GameResultDto.md
 docs/HistoryEntryDto.md
 docs/HistorySeriesDto.md
+docs/LoginDto.md
+docs/MeDto.md
 docs/NewPlayerDto.md
 docs/NewRiotAccountDto.md
 docs/NewTeamDto.md
@@ -43,7 +45,9 @@ docs/PlayersV1Api.md
 docs/RefreshSeriesDto.md
 docs/ReportResultDto.md
 docs/RiotAccountDto.md
+docs/Role.md
 docs/RosterMemberDto.md
+docs/Scope.md
 docs/SeriesDto.md
 docs/SeriesStatus.md
 docs/SeriesV1Api.md
