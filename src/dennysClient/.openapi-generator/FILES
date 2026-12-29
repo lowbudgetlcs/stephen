@@ -27,6 +27,8 @@ docs/EventWithTeamsDto.md
 docs/EventsV1Api.md
 docs/GameDto.md
 docs/GameResultDto.md
+docs/HistoryEntryDto.md
+docs/HistorySeriesDto.md
 docs/NewPlayerDto.md
 docs/NewRiotAccountDto.md
 docs/NewTeamDto.md
@@ -41,6 +43,7 @@ docs/PlayersV1Api.md
 docs/RefreshSeriesDto.md
 docs/ReportResultDto.md
 docs/RiotAccountDto.md
+docs/RosterMemberDto.md
 docs/SeriesDto.md
 docs/SeriesStatus.md
 docs/SeriesV1Api.md

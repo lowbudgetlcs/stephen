@@ -8,7 +8,7 @@ Name | Type | Description | Notes
 **id** | **number** |  | [default to undefined]
 **name** | **string** |  | [default to undefined]
 **logo** | **string** |  | [optional] [default to undefined]
-**eventId** | **number** |  | [optional] [default to undefined]
+**eventId** | **number** | The event this roster belongs to | [default to undefined]
 **players** | [**Array&lt;PlayerDto&gt;**](PlayerDto.md) |  | [default to undefined]
 
 ## Example

@@ -6,6 +6,7 @@
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
 **name** | **string** |  | [default to undefined]
+**discordId** | **string** | Discord user id. A string, because it exceeds the range JavaScript numbers hold exactly. | [optional] [default to undefined]
 
 ## Example
 
@@ -14,6 +15,7 @@ import { NewPlayerDto } from './api';
 
 const instance: NewPlayerDto = {
     name,
+    discordId,
 };
 ```
 
