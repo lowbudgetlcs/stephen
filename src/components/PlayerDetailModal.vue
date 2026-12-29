@@ -24,21 +24,50 @@
                 </form>
 
                 <h3>Teams</h3>
-                <div v-if="teams.length" class="item-list">
-                    <div v-for="team in teams" :key="team.id" class="item">
-                        <span class="item-text">
-                            <span class="item-name">{{ team.name }}</span>
-                            <span class="muted">{{
-                                eventName(team.eventId)
-                            }}</span>
-                        </span>
+                <div v-if="groupedHistory.length" class="teams-list">
+                    <div
+                        v-for="group in groupedHistory"
+                        :key="group.event.id"
+                        class="event-group"
+                    >
                         <button
-                            class="remove-btn"
-                            :disabled="busy"
-                            @click="removeFromTeam(team)"
+                            type="button"
+                            class="event-group-header"
+                            :aria-expanded="!collapsedEvents.has(group.event.id)"
+                            @click="toggleEvent(group.event.id)"
                         >
-                            Remove
+                            <span class="fold-icon" aria-hidden="true">{{
+                                collapsedEvents.has(group.event.id) ? "+" : "−"
+                            }}</span>
+                            <span>{{ group.event.name }}</span>
                         </button>
+                        <div
+                            v-if="!collapsedEvents.has(group.event.id)"
+                            class="item-list"
+                        >
+                            <div
+                                v-for="(h, i) in group.stints"
+                                :key="`${h.team.id}-${h.joinedAt ?? i}`"
+                                class="item"
+                            >
+                                <span class="item-text">
+                                    <span class="item-name">{{
+                                        h.team.name
+                                    }}</span>
+                                    <span class="muted">{{
+                                        stintDates(h)
+                                    }}</span>
+                                </span>
+                                <button
+                                    v-if="h.joinedAt && !h.leftAt"
+                                    class="remove-btn"
+                                    :disabled="busy"
+                                    @click="removeFromTeam(h)"
+                                >
+                                    Remove
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 <p v-else class="empty">Not on any team.</p>
@@ -63,6 +92,22 @@
                     </div>
                 </div>
                 <p v-else class="empty">No linked accounts.</p>
+
+                <form class="link-account-row" @submit.prevent="linkAccount">
+                    <input
+                        v-model="newPuuid"
+                        placeholder="Riot PUUID (78 chars)"
+                        aria-label="Riot PUUID"
+                        required
+                    />
+                    <button
+                        type="submit"
+                        class="small-btn"
+                        :disabled="busy || !newPuuid.trim()"
+                    >
+                        Link Account
+                    </button>
+                </form>
             </template>
 
             <p v-if="error" class="error">{{ error }}</p>
@@ -74,13 +119,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import { eventApi, playerApi, teamApi } from "../api";
+import { ref, computed, onMounted } from "vue";
+import { accountApi, playerApi, teamApi } from "../api";
 import type {
-    EventDto,
+    HistoryEntryDto,
     PlayerDto,
     RiotAccountDto,
-    TeamDto,
 } from "../dennysClient/api";
 
 const props = defineProps<{ playerId: number }>();
@@ -88,12 +132,21 @@ const props = defineProps<{ playerId: number }>();
 const emit = defineEmits<{ close: []; changed: [] }>();
 
 const player = ref<PlayerDto | null>(null);
-const teams = ref<TeamDto[]>([]);
-const events = ref<EventDto[]>([]);
+// One entry per stint on a team, newest event first.
+const history = ref<HistoryEntryDto[]>([]);
 const nameDraft = ref("");
+const newPuuid = ref("");
 const loading = ref(true);
 const busy = ref(false);
 const error = ref("");
+const collapsedEvents = ref<Set<number>>(new Set());
+
+function toggleEvent(eventId: number) {
+    const next = new Set(collapsedEvents.value);
+    if (next.has(eventId)) next.delete(eventId);
+    else next.add(eventId);
+    collapsedEvents.value = next;
+}
 
 onMounted(load);
 
@@ -101,15 +154,13 @@ async function load() {
     loading.value = true;
     error.value = "";
     try {
-        const [playerRes, teamsRes, eventsRes] = await Promise.all([
+        const [playerRes, historyRes] = await Promise.all([
             playerApi.getPlayerById(props.playerId),
-            playerApi.getPlayerByIdWithTeams(props.playerId),
-            eventApi.getEvents(),
+            playerApi.getPlayerHistory(props.playerId),
         ]);
         player.value = playerRes.data;
         nameDraft.value = playerRes.data.name;
-        teams.value = teamsRes.data.teams ?? [];
-        events.value = eventsRes.data;
+        history.value = historyRes.data;
     } catch {
         error.value = "Failed to load player.";
     } finally {
@@ -117,9 +168,36 @@ async function load() {
     }
 }
 
-function eventName(eventId?: number | null): string {
-    if (!eventId) return "No event";
-    return events.value.find((e) => e.id === eventId)?.name ?? `Event ${eventId}`;
+const groupedHistory = computed(() => {
+    const groups: {
+        event: HistoryEntryDto["event"];
+        stints: HistoryEntryDto[];
+    }[] = [];
+    const byEventId = new Map<
+        number,
+        { event: HistoryEntryDto["event"]; stints: HistoryEntryDto[] }
+    >();
+    for (const entry of history.value) {
+        let group = byEventId.get(entry.event.id);
+        if (!group) {
+            group = { event: entry.event, stints: [] };
+            byEventId.set(entry.event.id, group);
+            groups.push(group);
+        }
+        group.stints.push(entry);
+    }
+    return groups;
+});
+
+function formatDate(iso: string): string {
+    return new Date(iso).toLocaleDateString();
+}
+
+function stintDates(h: HistoryEntryDto): string {
+    if (!h.joinedAt) return "Played without being rostered";
+    const joined = `Joined ${formatDate(h.joinedAt)}`;
+    if (h.leftAt) return `${joined} · Left ${formatDate(h.leftAt)}`;
+    return joined;
 }
 
 async function run(action: () => Promise<unknown>, failure: string) {
@@ -143,12 +221,47 @@ function rename() {
     }, "Failed to rename player.");
 }
 
-function removeFromTeam(team: TeamDto) {
-    if (!confirm(`Remove ${player.value?.name} from ${team.name}?`)) return;
+function removeFromTeam(h: HistoryEntryDto) {
+    if (
+        !confirm(
+            `Remove ${player.value?.name} from ${h.team.name} in ${h.event.name}?`,
+        )
+    )
+        return;
     return run(async () => {
-        await teamApi.removePlayerFromTeam(team.id, props.playerId);
-        teams.value = teams.value.filter((t) => t.id !== team.id);
+        await teamApi.removePlayerFromTeam(
+            h.team.id,
+            props.playerId,
+            h.event.id,
+        );
+        h.leftAt = new Date().toISOString();
     }, "Failed to remove player from team.");
+}
+
+function linkAccount() {
+    const riotPuuid = newPuuid.value.trim();
+    if (!riotPuuid) return;
+    return run(async () => {
+        let accountId: number;
+        try {
+            const created = await accountApi.createRiotAccountDto({
+                riotPuuid,
+            });
+            accountId = created.data.id;
+        } catch (e: any) {
+            if (e?.response?.status !== 409) throw e;
+            const existing = (await accountApi.getAllRiotAccounts()).data.find(
+                (a) => a.riotPuuid === riotPuuid,
+            );
+            if (!existing) throw e;
+            accountId = existing.id;
+        }
+        const res = await playerApi.linkAccountToPlayer(props.playerId, {
+            accountId,
+        });
+        player.value = res.data;
+        newPuuid.value = "";
+    }, "Failed to link Riot account.");
 }
 
 function unlinkAccount(account: RiotAccountDto) {
@@ -218,12 +331,18 @@ h3 {
     margin: 1.25rem 0 0.75rem;
 }
 
-.rename-row {
+.rename-row,
+.link-account-row {
     display: flex;
     gap: 0.5rem;
 }
 
-.rename-row input {
+.link-account-row {
+    margin-top: 0.75rem;
+}
+
+.rename-row input,
+.link-account-row input {
     flex: 1;
     min-width: 0;
     padding: 0.5rem 0.75rem;
@@ -234,10 +353,64 @@ h3 {
     background: #f8fafc;
 }
 
-.rename-row input:focus {
+.rename-row input:focus,
+.link-account-row input:focus {
     outline: none;
     border-color: #3b82f6;
     background: #ffffff;
+}
+
+.teams-list {
+    height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.6rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.event-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.event-group-header {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+    padding: 0.2rem 0.25rem;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #475569;
+    text-align: left;
+    cursor: pointer;
+}
+
+.event-group-header:hover {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+.fold-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+    background: #ffffff;
+    font-size: 0.75rem;
+    line-height: 1;
+    flex-shrink: 0;
 }
 
 .item-list {
