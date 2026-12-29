@@ -154,7 +154,10 @@
                                     v-for="team in teams"
                                     :key="team.id"
                                     class="team-item clickable"
-                                    @click="openTeamDetail(team)"
+                                    @click="
+                                        hasScope(Scope.TeamsRead) &&
+                                        openTeamDetail(team)
+                                    "
                                 >
                                     <span>{{ team.name }}</span>
                                     <span class="team-id">#{{ team.id }}</span>
@@ -885,6 +888,7 @@
                             Edit
                         </button>
                         <button
+                            v-if="hasScope(Scope.EventsWrite)"
                             class="remove-player-btn"
                             :disabled="modalLoading"
                             @click="removeTeamFromEvent"
@@ -914,6 +918,7 @@
                             <button
                                 type="button"
                                 class="player-info player-link"
+                                :disabled="!hasScope(Scope.PlayersRead)"
                                 @click="detailPlayerId = player.id"
                             >
                                 <span class="player-name">{{
@@ -1172,6 +1177,7 @@ const filteredAvailablePlayers = computed(() => {
 });
 
 const canCreatePlayer = computed(() => {
+    if (!hasScope(Scope.PlayersWrite)) return false;
     const q = playerSearchQuery.value.trim().toLowerCase();
     return !!q && !allPlayers.value.some((p) => p.name.toLowerCase() === q);
 });
@@ -1241,8 +1247,8 @@ async function refreshData() {
     try {
         const [groupsRes, teamsRes, playersRes] = await Promise.all([
             eventGroupEventsApi.getEventGroups(),
-            teamApi.getTeams(),
-            playerApi.getPlayers(),
+            hasScope(Scope.TeamsRead) ? teamApi.getTeams() : { data: [] },
+            hasScope(Scope.PlayersRead) ? playerApi.getPlayers() : { data: [] },
         ]);
         eventGroups.value = groupsRes.data;
         allTeams.value = teamsRes.data;

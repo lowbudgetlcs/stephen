@@ -57,11 +57,14 @@
                                     </td>
                                     <td>
                                         <button
-                                            v-if="hasScope(Scope.PlayersWrite)"
                                             class="small-btn"
                                             @click="detailPlayerId = player.id"
                                         >
-                                            View / Edit
+                                            {{
+                                                hasScope(Scope.PlayersWrite)
+                                                    ? "View / Edit"
+                                                    : "View"
+                                            }}
                                         </button>
                                     </td>
                                 </tr>
