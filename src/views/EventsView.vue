@@ -20,8 +20,20 @@
                 </select>
             </div>
 
-            <button class="action-btn" @click="showCreateEvent = true">
+            <button
+                v-if="hasScope(Scope.EventsWrite)"
+                class="action-btn"
+                @click="showCreateEvent = true"
+            >
                 + New Event
+            </button>
+            <button
+                v-if="selectedGroupId !== 'all' && events.length"
+                class="refresh-btn"
+                type="button"
+                @click="copyGroupTeams"
+            >
+                {{ copyLabel }}
             </button>
             <button
                 class="refresh-btn"
@@ -87,6 +99,7 @@
                         <div class="panel-header">
                             <h2>Event Details</h2>
                             <button
+                                v-if="hasScope(Scope.EventsWrite)"
                                 class="small-btn"
                                 :disabled="loading"
                                 @click="showEditState = true"
@@ -123,6 +136,7 @@
                         <div class="panel-header">
                             <h2>Teams</h2>
                             <button
+                                v-if="hasScope(Scope.EventsWrite) && hasScope(Scope.TeamsWrite)"
                                 class="small-btn"
                                 :disabled="loading"
                                 @click="openAddTeamModal"
@@ -132,12 +146,18 @@
                         </div>
                         <div class="panel-body">
                             <SkeletonRows v-if="loading" :rows="8" />
+                            <p v-else-if="teamsError" class="error">
+                                {{ teamsError }}
+                            </p>
                             <div v-else-if="teams.length" class="team-list">
                                 <div
                                     v-for="team in teams"
                                     :key="team.id"
                                     class="team-item clickable"
-                                    @click="openTeamDetail(team)"
+                                    @click="
+                                        hasScope(Scope.TeamsRead) &&
+                                        openTeamDetail(team)
+                                    "
                                 >
                                     <span>{{ team.name }}</span>
                                     <span class="team-id">#{{ team.id }}</span>
@@ -170,6 +190,7 @@
                                         </option>
                                     </select>
                                     <button
+                                        v-if="hasScope(Scope.EventsWrite)"
                                         class="small-btn"
                                         :disabled="loading"
                                         @click="openCreateSeries"
@@ -199,12 +220,17 @@
                         </div>
                         <div class="panel-body">
                             <SkeletonRows v-if="loading" :rows="12" />
+                            <p v-else-if="seriesError" class="error">
+                                {{ seriesError }}
+                            </p>
                             <table v-else-if="filteredSeries.length">
                                 <thead>
                                     <tr>
                                         <th>Matchup</th>
                                         <th>Games</th>
                                         <th>Stage</th>
+                                        <th>Status</th>
+                                        <th></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -226,6 +252,29 @@
                                         <td>{{ s.totalGames ?? "-" }}</td>
                                         <td class="series-stage">
                                             {{ s.eventStage ?? "-" }}
+                                        </td>
+                                        <td>
+                                            <span
+                                                class="series-status"
+                                                :class="`series-status-${s.status}`"
+                                                >{{
+                                                    seriesStatusLabel(s.status)
+                                                }}</span
+                                            >
+                                            <span
+                                                v-if="seriesResultLabel(s)"
+                                                class="series-result"
+                                                >{{ seriesResultLabel(s) }}</span
+                                            >
+                                        </td>
+                                        <td>
+                                            <button
+                                                v-if="hasScope(Scope.SeriesWrite)"
+                                                class="small-btn"
+                                                @click="openSeriesStatus(s)"
+                                            >
+                                                Set
+                                            </button>
                                         </td>
                                     </tr>
                                 </tbody>
@@ -312,14 +361,6 @@
                                     v-model="newEvent.eventStages"
                                 />
                                 Playoffs
-                            </label>
-                            <label class="checkbox-label">
-                                <input
-                                    type="checkbox"
-                                    :value="EventStage.PromotionRelegation"
-                                    v-model="newEvent.eventStages"
-                                />
-                                Promotion / Relegation
                             </label>
                         </div>
                     </div>
@@ -423,7 +464,44 @@
                 >
                     <div class="form-group">
                         <label>Team Name</label>
-                        <input v-model="newTeam.name" required />
+                        <input
+                            v-model="newTeam.name"
+                            :class="{
+                                'input-error': newTeamNameMatches.length > 0,
+                            }"
+                            required
+                        />
+                    </div>
+                    <!-- Block duplicate team names and let the organizer reuse an existing match instead. -->
+                    <div v-if="newTeamNameMatches.length" class="team-match">
+                        <p class="hint">
+                            Existing team{{
+                                newTeamNameMatches.length > 1 ? "s" : ""
+                            }}
+                            with this name:
+                        </p>
+                        <div
+                            v-for="team in newTeamNameMatches"
+                            :key="team.id"
+                            class="selected-team-preview"
+                        >
+                            <span>{{ team.name }}</span>
+                            <span class="team-id">#{{ team.id }}</span>
+                            <span
+                                v-if="isTeamInEvent(team.id)"
+                                class="team-match-note"
+                            >
+                                Already in this event
+                            </span>
+                            <button
+                                v-else
+                                type="button"
+                                class="small-btn team-match-use"
+                                @click="useExistingTeam(team)"
+                            >
+                                Use this team
+                            </button>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Logo URL (optional)</label>
@@ -444,7 +522,9 @@
                         <button
                             type="submit"
                             class="submit-btn"
-                            :disabled="modalLoading"
+                            :disabled="
+                                modalLoading || newTeamNameMatches.length > 0
+                            "
                         >
                             {{ modalLoading ? "Creating..." : "Create & Add" }}
                         </button>
@@ -537,6 +617,99 @@
                         </button>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Set Series Status Modal -->
+        <div
+            v-if="showSeriesStatus && editingSeries"
+            class="modal-overlay"
+            @click.self="showSeriesStatus = false"
+        >
+            <div class="modal">
+                <h2>Set Series Status</h2>
+                <p class="series-status-matchup">
+                    {{ editingSeries.teamIds.map(teamName).join(" vs ") }}
+                    <span class="series-id">#{{ editingSeries.id }}</span>
+                </p>
+                <form @submit.prevent="saveSeriesStatus">
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select v-model="seriesStatusForm.status" required>
+                            <option
+                                v-for="status in Object.values(SeriesStatus)"
+                                :key="status"
+                                :value="status"
+                            >
+                                {{ seriesStatusLabel(status) }}
+                            </option>
+                        </select>
+                    </div>
+                    <div
+                        v-if="seriesStatusForm.status === SeriesStatus.Complete"
+                        class="form-group"
+                    >
+                        <label>Result</label>
+                        <label
+                            v-for="teamId in editingSeries.teamIds"
+                            :key="teamId"
+                            class="radio-label"
+                        >
+                            <input
+                                type="radio"
+                                :value="teamId"
+                                v-model="seriesStatusForm.result"
+                            />
+                            {{ teamName(teamId) }} wins
+                        </label>
+                        <label class="radio-label">
+                            <input
+                                type="radio"
+                                value="doubleLoss"
+                                v-model="seriesStatusForm.result"
+                            />
+                            Double loss
+                        </label>
+                        <label class="radio-label">
+                            <input
+                                type="radio"
+                                value="keep"
+                                v-model="seriesStatusForm.result"
+                            />
+                            Keep current result ({{
+                                seriesResultLabel(editingSeries) || "none"
+                            }})
+                        </label>
+                        <p class="hint">
+                            A winner with no games played records a forfeit.
+                        </p>
+                    </div>
+                    <p
+                        v-else-if="seriesResultLabel(editingSeries)"
+                        class="hint"
+                    >
+                        This clears the recorded result ({{
+                            seriesResultLabel(editingSeries)
+                        }}).
+                    </p>
+                    <p v-if="modalError" class="error">{{ modalError }}</p>
+                    <div class="modal-actions">
+                        <button
+                            type="button"
+                            class="cancel-btn"
+                            @click="showSeriesStatus = false"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            class="submit-btn"
+                            :disabled="modalLoading"
+                        >
+                            {{ modalLoading ? "Saving..." : "Save" }}
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
 
@@ -707,8 +880,20 @@
                 <div class="modal-header-row">
                     <h2>{{ selectedTeam?.name }}</h2>
                     <div class="header-actions">
-                        <button class="small-btn" @click="openPatchTeam">
+                        <button
+                            v-if="hasScope(Scope.TeamsWrite)"
+                            class="small-btn"
+                            @click="openPatchTeam"
+                        >
                             Edit
+                        </button>
+                        <button
+                            v-if="hasScope(Scope.EventsWrite)"
+                            class="remove-player-btn"
+                            :disabled="modalLoading"
+                            @click="removeTeamFromEvent"
+                        >
+                            Remove from event
                         </button>
                         <span class="team-id-badge"
                             >ID: {{ selectedTeam?.id }}</span
@@ -720,6 +905,9 @@
                 <div v-if="teamPlayersLoading" class="status">
                     Loading players...
                 </div>
+                <p v-else-if="teamPlayersError" class="error">
+                    {{ teamPlayersError }}
+                </p>
                 <template v-else>
                     <div v-if="teamPlayers.length" class="player-list">
                         <div
@@ -727,13 +915,19 @@
                             :key="player.id"
                             class="player-item"
                         >
-                            <div class="player-info">
+                            <button
+                                type="button"
+                                class="player-info player-link"
+                                :disabled="!hasScope(Scope.PlayersRead)"
+                                @click="detailPlayerId = player.id"
+                            >
                                 <span class="player-name">{{
                                     player.name
                                 }}</span>
                                 <span class="player-id">#{{ player.id }}</span>
-                            </div>
+                            </button>
                             <button
+                                v-if="hasScope(Scope.TeamsWrite)"
                                 class="remove-player-btn"
                                 :disabled="modalLoading"
                                 @click="removePlayerFromTeam(player)"
@@ -743,11 +937,28 @@
                         </div>
                     </div>
                     <p v-else class="empty">No players on this team.</p>
+                    <div
+                        v-for="o in otherTeams"
+                        :key="`${o.team.id}-${o.event.id}`"
+                        class="selected-team-preview"
+                    >
+                        <span>
+                            {{ o.player.name }} is still on
+                            {{ o.team.name }} ({{ o.event.name }})
+                        </span>
+                        <button
+                            class="small-btn team-match-use"
+                            :disabled="modalLoading"
+                            @click="pendingTransfer = o"
+                        >
+                            Move to {{ selectedTeam?.name }}
+                        </button>
+                    </div>
                 </template>
 
                 <!-- Add Player to Team -->
-                <h3>Add Player</h3>
-                <div class="form-group">
+                <h3 v-if="hasScope(Scope.TeamsWrite)">Add Player</h3>
+                <div v-if="hasScope(Scope.TeamsWrite)" class="form-group">
                     <div class="autocomplete-wrapper">
                         <input
                             v-model="playerSearchQuery"
@@ -757,7 +968,8 @@
                         <div
                             v-if="
                                 playerDropdownOpen &&
-                                filteredAvailablePlayers.length
+                                (filteredAvailablePlayers.length ||
+                                    canCreatePlayer)
                             "
                             class="autocomplete-dropdown"
                         >
@@ -770,17 +982,17 @@
                                 <span>{{ player.name }}</span>
                                 <span class="player-id">#{{ player.id }}</span>
                             </div>
+                            <div
+                                v-if="canCreatePlayer"
+                                class="autocomplete-item"
+                                @mousedown.prevent="createPlayerAndAdd"
+                            >
+                                <span
+                                    >+ Create "{{ playerSearchQuery.trim() }}"
+                                    and add</span
+                                >
+                            </div>
                         </div>
-                        <p
-                            v-if="
-                                playerDropdownOpen &&
-                                playerSearchQuery &&
-                                !filteredAvailablePlayers.length
-                            "
-                            class="empty autocomplete-empty"
-                        >
-                            No players found.
-                        </p>
                     </div>
                 </div>
 
@@ -792,6 +1004,44 @@
                 </div>
             </div>
         </div>
+
+        <PlayerDetailModal
+            v-if="detailPlayerId"
+            :player-id="detailPlayerId"
+            @close="detailPlayerId = null"
+            @changed="selectedTeam && openTeamDetail(selectedTeam)"
+        />
+
+        <ConfirmModal
+            :open="!!pendingTransfer"
+            title="Confirm Transfer"
+            :confirm-label="
+                selectedTeam ? `Move to ${selectedTeam.name}` : 'Move'
+            "
+            danger
+            @confirm="confirmMoveFromOtherTeam"
+            @cancel="pendingTransfer = null"
+        >
+            <template v-if="pendingTransfer">
+                Move
+                <strong class="transfer-tag transfer-tag-player">{{
+                    pendingTransfer.player.name
+                }}</strong>
+                from
+                <strong class="transfer-tag transfer-tag-outgoing">{{
+                    pendingTransfer.team.name
+                }}</strong>
+                to
+                <strong class="transfer-tag transfer-tag-incoming">{{
+                    selectedTeam?.name
+                }}</strong
+                >? They can't return to
+                <strong class="transfer-tag transfer-tag-outgoing">{{
+                    pendingTransfer.team.name
+                }}</strong>
+                this season.
+            </template>
+        </ConfirmModal>
 
         <!-- Patch Team Modal -->
         <div
@@ -839,14 +1089,28 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from "vue";
 import SkeletonRows from "../components/SkeletonRows.vue";
+import PlayerDetailModal from "../components/PlayerDetailModal.vue";
+import ConfirmModal from "../components/ConfirmModal.vue";
 import {
     eventApi,
     eventGroupEventsApi,
     eventSeriesApi,
     teamApi,
     playerApi,
+    getApiErrorMessage,
 } from "../api";
-import { EventStatus, EventStage } from "../dennysClient/api";
+import { useAuth } from "../composables/useAuth";
+import {
+    EventStatus,
+    EventStage,
+    Scope,
+    SeriesStatus,
+    type EventDto,
+    type SeriesDto,
+    type TeamDto,
+} from "../dennysClient/api";
+
+const { hasScope } = useAuth();
 
 //  State
 const isRefreshing = ref(false);
@@ -861,6 +1125,8 @@ const selectedEvent = ref<any | null>(null);
 
 const loading = ref(false);
 const error = ref("");
+const teamsError = ref("");
+const seriesError = ref("");
 
 //  All Teams (prefetch for autocomplete)
 const allTeams = ref<any[]>([]);
@@ -878,6 +1144,7 @@ const showEditState = ref(false);
 const showAddTeam = ref(false);
 const showCreateSeries = ref(false);
 const showTeamDetail = ref(false);
+const showSeriesStatus = ref(false);
 const modalLoading = ref(false);
 const modalError = ref("");
 
@@ -909,6 +1176,12 @@ const filteredAvailablePlayers = computed(() => {
     );
 });
 
+const canCreatePlayer = computed(() => {
+    if (!hasScope(Scope.PlayersWrite)) return false;
+    const q = playerSearchQuery.value.trim().toLowerCase();
+    return !!q && !allPlayers.value.some((p) => p.name.toLowerCase() === q);
+});
+
 const filteredAllTeams = computed(() => {
     const q = teamSearchQuery.value.toLowerCase().trim();
     const selectedIds = selectedExistingTeams.value.map((t) => t.id);
@@ -921,10 +1194,31 @@ const filteredAllTeams = computed(() => {
     );
 });
 
+// Case- and whitespace-insensitive, so "Team  Liquid" matches "team liquid".
+function normalizeTeamName(name: string): string {
+    return name.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+//  Existing teams whose name matches the one typed in "Create New"
+const newTeamNameMatches = computed(() => {
+    const q = normalizeTeamName(newTeam.value.name);
+    if (!q) return [];
+    return allTeams.value.filter((t) => normalizeTeamName(t.name) === q);
+});
+
+function isTeamInEvent(teamId: number): boolean {
+    return teams.value.some((t: any) => t.id === teamId);
+}
+
 //  Team Detail State
 const selectedTeam = ref<any>(null);
 const teamPlayers = ref<any[]>([]);
 const teamPlayersLoading = ref(false);
+const teamPlayersError = ref("");
+// Teams this season that a player dennys refused to add is still on (a transfer).
+type OtherTeam = { player: any; team: TeamDto; event: EventDto };
+const otherTeams = ref<OtherTeam[]>([]);
+const detailPlayerId = ref<number | null>(null);
 
 const seriesFilterTeamId = ref<number | null>(null);
 const seriesFilterStage = ref<string | null>(null);
@@ -953,15 +1247,15 @@ async function refreshData() {
     try {
         const [groupsRes, teamsRes, playersRes] = await Promise.all([
             eventGroupEventsApi.getEventGroups(),
-            teamApi.getTeams(),
-            playerApi.getPlayers(),
+            hasScope(Scope.TeamsRead) ? teamApi.getTeams() : { data: [] },
+            hasScope(Scope.PlayersRead) ? playerApi.getPlayers() : { data: [] },
         ]);
         eventGroups.value = groupsRes.data;
         allTeams.value = teamsRes.data;
         allPlayers.value = playersRes.data;
         await onGroupChange();
-    } catch {
-        error.value = "Failed to load initial data.";
+    } catch (e: any) {
+        error.value = getApiErrorMessage(e, "Failed to load initial data.");
         loading.value = false;
     } finally {
         isRefreshing.value = false;
@@ -991,6 +1285,8 @@ async function onGroupChange() {
     series.value = [];
     loading.value = true;
     error.value = "";
+    teamsError.value = "";
+    seriesError.value = "";
 
     try {
         if (selectedGroupId.value === "all") {
@@ -1010,10 +1306,36 @@ async function onGroupChange() {
         } else {
             loading.value = false;
         }
-    } catch {
-        error.value = "Failed to load events.";
+    } catch (e: any) {
+        error.value = getApiErrorMessage(e, "Failed to load events.");
         loading.value = false;
     }
+}
+
+const copyLabel = ref("Copy Teams");
+
+async function copyGroupTeams() {
+    const groupEvents = events.value;
+    try {
+        const results = await Promise.all(
+            groupEvents.map((e: any) => eventApi.getTeamsInEvent(e.id)),
+        );
+        const text = groupEvents
+            .map((e: any, i: number) =>
+                [
+                    e.name,
+                    ...((results[i]?.data as any)?.teams ?? []).map(
+                        (t: any) => t.name,
+                    ),
+                ].join("\n"),
+            )
+            .join("\n\n");
+        await navigator.clipboard.writeText(text);
+        copyLabel.value = "Copied!";
+    } catch {
+        copyLabel.value = "Copy failed";
+    }
+    setTimeout(() => (copyLabel.value = "Copy Teams"), 2000);
 }
 
 //  Select Event Tab
@@ -1026,6 +1348,8 @@ async function selectEvent(eventId: number) {
     teams.value = [];
     series.value = [];
     error.value = "";
+    teamsError.value = "";
+    seriesError.value = "";
     loading.value = true;
 
     const [eventRes, teamsRes, seriesRes] = await Promise.allSettled([
@@ -1041,7 +1365,10 @@ async function selectEvent(eventId: number) {
 
     if (eventRes.status === "rejected") {
         console.error("Event details failed:", eventRes.reason);
-        error.value = "Failed to load event details.";
+        error.value = getApiErrorMessage(
+            eventRes.reason,
+            "Failed to load event details.",
+        );
         return;
     }
     selectedEvent.value = eventRes.value.data;
@@ -1050,12 +1377,86 @@ async function selectEvent(eventId: number) {
         teams.value = (teamsRes.value.data as any).teams ?? [];
     } else {
         console.error("Teams failed:", teamsRes.reason);
+        teamsError.value = getApiErrorMessage(
+            teamsRes.reason,
+            "Failed to load teams.",
+        );
     }
 
     if (seriesRes.status === "fulfilled") {
         series.value = (seriesRes.value.data as any).series ?? [];
     } else {
         console.error("Series failed:", seriesRes.reason);
+        seriesError.value = getApiErrorMessage(
+            seriesRes.reason,
+            "Failed to load series.",
+        );
+    }
+}
+
+//  Series Status
+const editingSeries = ref<SeriesDto | null>(null);
+// `result` is a winning team id, a double loss, or "keep" to send neither and
+// leave the stored result alone.
+const seriesStatusForm = ref<{
+    status: SeriesStatus;
+    result: number | "doubleLoss" | "keep";
+}>({ status: SeriesStatus.NotStarted, result: "keep" });
+
+function seriesStatusLabel(status: SeriesStatus): string {
+    switch (status) {
+        case SeriesStatus.NotStarted:
+            return "Not Started";
+        case SeriesStatus.InProgress:
+            return "In Progress";
+        case SeriesStatus.Complete:
+            return "Complete";
+        case SeriesStatus.Cancelled:
+            return "Cancelled";
+        default:
+            return status;
+    }
+}
+
+function seriesResultLabel(s: SeriesDto): string {
+    if (s.doubleLoss) return "Double loss";
+    if (s.winnerTeamId) return `${teamName(s.winnerTeamId)} won`;
+    return "";
+}
+
+function openSeriesStatus(s: SeriesDto) {
+    editingSeries.value = s;
+    seriesStatusForm.value = {
+        status: s.status,
+        result: s.doubleLoss ? "doubleLoss" : (s.winnerTeamId ?? "keep"),
+    };
+    modalError.value = "";
+    showSeriesStatus.value = true;
+}
+
+async function saveSeriesStatus() {
+    if (!editingSeries.value) return;
+    const { status, result } = seriesStatusForm.value;
+    // Dennys rejects a winner or double loss on any status but COMPLETE.
+    const isComplete = status === SeriesStatus.Complete;
+    modalLoading.value = true;
+    modalError.value = "";
+    try {
+        await eventSeriesApi.patchSeries(editingSeries.value.id, {
+            status,
+            winnerTeamId:
+                isComplete && typeof result === "number" ? result : undefined,
+            doubleLoss: isComplete && result === "doubleLoss" ? true : undefined,
+        });
+        showSeriesStatus.value = false;
+        await reloadCurrentEvent();
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(
+            e,
+            "Failed to update series status.",
+        );
+    } finally {
+        modalLoading.value = false;
     }
 }
 
@@ -1089,8 +1490,8 @@ async function createEvent() {
             eventStages: [],
         };
         await onGroupChange();
-    } catch {
-        modalError.value = "Failed to create event.";
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(e, "Failed to create event.");
     } finally {
         modalLoading.value = false;
     }
@@ -1107,8 +1508,11 @@ async function changeEventState() {
         });
         showEditState.value = false;
         await reloadCurrentEvent();
-    } catch {
-        modalError.value = "Failed to update event status.";
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(
+            e,
+            "Failed to update event status.",
+        );
     } finally {
         modalLoading.value = false;
     }
@@ -1127,17 +1531,14 @@ function openAddTeamModal() {
 
 //  Create New Team & Add to Event
 async function createAndAddTeam() {
-    if (!selectedEventId.value) return;
+    if (!selectedEventId.value || newTeamNameMatches.value.length > 0) return;
     modalLoading.value = true;
     modalError.value = "";
     try {
-        const res = await teamApi.addTeam({
+        await teamApi.addTeam({
             name: newTeam.value.name,
             logo: newTeam.value.logo,
-        });
-        const createdTeam = res.data;
-        await eventApi.addTeamToEvent(selectedEventId.value, {
-            teamId: createdTeam.id,
+            eventId: selectedEventId.value,
         });
         // Refresh the allTeams list
         const allRes = await teamApi.getTeams();
@@ -1145,8 +1546,15 @@ async function createAndAddTeam() {
         showAddTeam.value = false;
         newTeam.value = { name: "", logo: "" };
         await reloadCurrentEvent();
-    } catch {
-        modalError.value = "Failed to create and add team.";
+    } catch (e: any) {
+        if (e?.response?.status === 409) {
+            modalError.value = `There is already a team named '${newTeam.value.name.trim()}'`;
+        } else {
+            modalError.value = getApiErrorMessage(
+                e,
+                "Failed to create and add team.",
+            );
+        }
     } finally {
         modalLoading.value = false;
     }
@@ -1156,6 +1564,16 @@ function selectExistingTeam(team: any) {
     selectedExistingTeams.value.push(team);
     teamSearchQuery.value = "";
     teamDropdownOpen.value = false;
+}
+
+//  Switch from "Create New" to adding the suggested existing team
+function useExistingTeam(team: any) {
+    if (!selectedExistingTeams.value.some((t) => t.id === team.id)) {
+        selectedExistingTeams.value.push(team);
+    }
+    newTeam.value = { name: "", logo: "" };
+    modalError.value = "";
+    addTeamMode.value = "existing";
 }
 
 function removeExistingTeam(teamId: number) {
@@ -1178,8 +1596,11 @@ async function addExistingTeamsToEvent() {
         showAddTeam.value = false;
         selectedExistingTeams.value = [];
         await reloadCurrentEvent();
-    } catch {
-        modalError.value = "Failed to add team(s) to event.";
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(
+            e,
+            "Failed to add team(s) to event.",
+        );
     } finally {
         modalLoading.value = false;
     }
@@ -1187,19 +1608,27 @@ async function addExistingTeamsToEvent() {
 
 //  Team Detail Modal
 async function openTeamDetail(team: any) {
+    if (!selectedEventId.value) return;
     selectedTeam.value = team;
     teamPlayers.value = [];
+    otherTeams.value = [];
     playerSearchQuery.value = "";
     playerDropdownOpen.value = false;
     modalError.value = "";
+    teamPlayersError.value = "";
     teamPlayersLoading.value = true;
     showTeamDetail.value = true;
     try {
-        const res = await teamApi.getPlayersOnTeam(team.id);
-        // API docs say Array<>, but it returns a single TeamWithPlayersDto
-        teamPlayers.value = (res.data as any).players ?? [];
-    } catch {
-        teamPlayers.value = [];
+        const res = await teamApi.getPlayersOnTeam(
+            team.id,
+            selectedEventId.value,
+        );
+        teamPlayers.value = res.data.players;
+    } catch (e: any) {
+        teamPlayersError.value = getApiErrorMessage(
+            e,
+            "Failed to load players.",
+        );
     } finally {
         teamPlayersLoading.value = false;
     }
@@ -1207,18 +1636,120 @@ async function openTeamDetail(team: any) {
 
 //  Add Player to Team
 async function addPlayerToTeam(player: any) {
-    if (!selectedTeam.value) return;
+    if (!selectedTeam.value || !selectedEventId.value) return;
     playerSearchQuery.value = "";
     playerDropdownOpen.value = false;
     modalLoading.value = true;
+    otherTeams.value = [];
     modalError.value = "";
     try {
         await teamApi.addPlayerToTeam(selectedTeam.value.id, {
             playerId: player.id,
-        } as any);
+            eventId: selectedEventId.value,
+        });
         teamPlayers.value.push(player);
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(
+            e,
+            "Failed to add player to team.",
+        );
+        if (e?.response?.data?.reason === "ALREADY_ROSTERED")
+            await findOtherTeams(player);
+    } finally {
+        modalLoading.value = false;
+    }
+}
+
+//  Dennys allows one team per season, so a transfer has to leave the old team first
+async function findOtherTeams(player: any) {
+    const teamId = selectedTeam.value.id;
+    const groupId = selectedEvent.value?.eventGroupId;
+    try {
+        const res = await playerApi.getPlayerHistory(player.id);
+        const season = res.data.filter(
+            (h) =>
+                h.joinedAt &&
+                (h.event.id === selectedEventId.value ||
+                    (groupId != null && h.eventGroup?.id === groupId)),
+        );
+        // Moving them would only take them off their team: dennys refuses a return.
+        if (season.some((h) => h.team.id === teamId && h.leftAt)) {
+            modalError.value = `${player.name} left this team for another one this season and can't return.`;
+            return;
+        }
+        otherTeams.value = season
+            .filter((h) => !h.leftAt && h.team.id !== teamId)
+            .map((h) => ({ player, team: h.team, event: h.event }));
     } catch {
-        modalError.value = "Failed to add player to team.";
+        // Only a hint; dennys' refusal is already shown.
+    }
+}
+
+const pendingTransfer = ref<OtherTeam | null>(null);
+
+async function confirmMoveFromOtherTeam() {
+    const o = pendingTransfer.value;
+    pendingTransfer.value = null;
+    if (!o) return;
+    await moveFromOtherTeam(o);
+}
+
+async function moveFromOtherTeam(o: OtherTeam) {
+    modalLoading.value = true;
+    modalError.value = "";
+    try {
+        await teamApi.removePlayerFromTeam(o.team.id, o.player.id, o.event.id);
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(
+            e,
+            `Failed to remove ${o.player.name} from ${o.team.name}.`,
+        );
+        modalLoading.value = false;
+        return;
+    }
+    await addPlayerToTeam(o.player);
+}
+async function createPlayerAndAdd() {
+    const name = playerSearchQuery.value.trim();
+    modalLoading.value = true;
+    modalError.value = "";
+    try {
+        const res = await playerApi.addPlayer({ name });
+        allPlayers.value.push(res.data);
+        modalLoading.value = false;
+        await addPlayerToTeam(res.data);
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(e, "Failed to create player.");
+        modalLoading.value = false;
+    }
+}
+
+async function removeTeamFromEvent() {
+    const team = selectedTeam.value;
+    if (!selectedEventId.value || !team) return;
+    const seriesCount = series.value.filter((s: any) =>
+        s.teamIds.includes(team.id),
+    ).length;
+    const warning = seriesCount
+        ? ` Their ${seriesCount} series stay in the event.`
+        : "";
+    const eventName = selectedEvent.value?.name;
+    if (!confirm(`Remove ${team.name} from ${eventName}?${warning}`)) return;
+    modalLoading.value = true;
+    modalError.value = "";
+    try {
+        await eventApi.removeTeamFromEvent(selectedEventId.value, team.id);
+        showTeamDetail.value = false;
+        await reloadCurrentEvent();
+    } catch (e: any) {
+        if (e?.response?.status === 409) {
+            modalError.value = `'${team.name}' has series in event '${eventName}'.`;
+        } else {
+            modalError.value = getApiErrorMessage(
+                e,
+                "Failed to remove team from event.",
+            );
+        }
     } finally {
         modalLoading.value = false;
     }
@@ -1226,16 +1757,23 @@ async function addPlayerToTeam(player: any) {
 
 //  Remove Player from Team
 async function removePlayerFromTeam(player: any) {
-    if (!selectedTeam.value) return;
+    if (!selectedTeam.value || !selectedEventId.value) return;
     modalLoading.value = true;
     modalError.value = "";
     try {
-        await teamApi.removePlayerFromTeam(selectedTeam.value.id, player.id);
+        await teamApi.removePlayerFromTeam(
+            selectedTeam.value.id,
+            player.id,
+            selectedEventId.value,
+        );
         teamPlayers.value = teamPlayers.value.filter(
             (p: any) => p.id !== player.id,
         );
-    } catch {
-        modalError.value = "Failed to remove player from team.";
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(
+            e,
+            "Failed to remove player from team.",
+        );
     } finally {
         modalLoading.value = false;
     }
@@ -1334,8 +1872,8 @@ async function createSeries() {
             stage: null,
         };
         await reloadCurrentEvent();
-    } catch {
-        modalError.value = "Failed to create series.";
+    } catch (e: any) {
+        modalError.value = getApiErrorMessage(e, "Failed to create series.");
     } finally {
         modalLoading.value = false;
     }
@@ -1406,8 +1944,12 @@ async function submitPatchTeam() {
         if (idx >= 0) Object.assign(allTeams.value[idx], payload);
 
         showPatchTeam.value = false;
-    } catch {
-        modalError.value = "Failed to update team.";
+    } catch (e: any) {
+        if (e?.response?.status === 409) {
+            modalError.value = `There is already a team named '${patchTeam.value.name.trim()}'`;
+        } else {
+            modalError.value = getApiErrorMessage(e, "Failed to update team.");
+        }
     } finally {
         modalLoading.value = false;
     }
@@ -1750,6 +2292,55 @@ th {
     color: #94a3b8;
 }
 
+.series-status {
+    font-size: 0.75rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    white-space: nowrap;
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.series-status-IN_PROGRESS {
+    background: #e0ecff;
+    color: #1d4ed8;
+}
+
+.series-status-COMPLETE {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.series-status-CANCELLED {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.series-result {
+    display: block;
+    margin-top: 0.2rem;
+    font-size: 0.75rem;
+    color: #64748b;
+}
+
+.series-status-matchup {
+    margin-bottom: 1rem;
+    font-weight: 600;
+}
+
+.radio-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: normal;
+}
+
+.hint {
+    font-size: 0.8rem;
+    color: #64748b;
+    margin: 0.25rem 0 0.75rem;
+}
+
 .team-1 {
     color: #1e88e5; /* blue */
     font-weight: bold;
@@ -1895,6 +2486,39 @@ h3 {
     margin-bottom: 1rem;
 }
 
+.team-match {
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+    background: #fef2f2;
+    border: 1px solid #ef4444;
+    border-radius: 6px;
+}
+
+.team-match .hint {
+    color: #b91c1c;
+    margin-top: 0;
+}
+
+.team-match .selected-team-preview {
+    background: #ffffff;
+    border-color: #fecaca;
+    margin-bottom: 0.5rem;
+}
+
+.team-match .selected-team-preview:last-child {
+    margin-bottom: 0;
+}
+
+.team-match-use,
+.team-match-note {
+    margin-left: auto;
+}
+
+.team-match-note {
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
 .remove-btn {
     margin-left: auto;
     background: none;
@@ -1938,6 +2562,16 @@ h3 {
     outline: none;
     border-color: #3b82f6;
     background: #ffffff;
+}
+
+.form-group input.input-error {
+    border-color: #f87171;
+    box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.25);
+}
+
+.form-group input.input-error:focus {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
 }
 
 .modal-actions {
@@ -2071,6 +2705,21 @@ h3 {
     font-weight: 600;
 }
 
+.player-link {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.player-link:hover .player-name {
+    color: #2563eb;
+    text-decoration: underline;
+}
+
 .player-id {
     font-size: 0.75rem;
     font-style: italic;
@@ -2134,6 +2783,28 @@ h3 {
     .event-content {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+.transfer-tag {
+    display: inline-block;
+    padding: 0.05rem 0.4rem;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+.transfer-tag-player {
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.transfer-tag-outgoing {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.transfer-tag-incoming {
+    background: #dcfce7;
+    color: #15803d;
 }
 
 @media (max-width: 600px) {

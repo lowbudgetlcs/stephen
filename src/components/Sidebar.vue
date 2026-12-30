@@ -5,19 +5,43 @@
         </div>
 
         <nav class="sidebar-nav">
-            <router-link to="/events" class="nav-item" active-class="active">
+            <router-link
+                v-if="hasScope(Scope.EventsRead)"
+                to="/events"
+                class="nav-item"
+                active-class="active"
+            >
                 Events
             </router-link>
-            <router-link to="/players" class="nav-item" active-class="active">
+            <router-link
+                v-if="hasScope(Scope.PlayersRead)"
+                to="/players"
+                class="nav-item"
+                active-class="active"
+            >
                 Players
+            </router-link>
+            <router-link
+                v-if="hasScope(Scope.Admin)"
+                to="/admin"
+                class="nav-item"
+                active-class="active"
+            >
+                Admin
             </router-link>
         </nav>
 
         <div class="sidebar-footer">
-            <div v-if="username" class="user-info">
+            <div v-if="user" class="user-info">
                 <span class="user-icon">👤</span>
-                <span class="user-name">{{ username }}</span>
+                <span class="user-name">{{ user.username }}</span>
             </div>
+            <p v-if="logoutFailed" class="logout-error" role="alert">
+                Log out failed. You are still signed in.
+            </p>
+            <router-link to="/account/password" class="password-link">
+                Change Password
+            </router-link>
             <button
                 class="logout-btn"
                 @click="handleLogout"
@@ -34,21 +58,26 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { authApi } from "../api";
 import { useAuth } from "../composables/useAuth";
+import { Scope } from "../dennysClient/api";
 
 const router = useRouter();
-const { username, clearUser } = useAuth();
+const { user, clearUser, hasScope } = useAuth();
 const loggingOut = ref(false);
+const logoutFailed = ref(false);
 
 async function handleLogout() {
     loggingOut.value = true;
+    logoutFailed.value = false;
     try {
         await authApi.logout();
-    } catch {
-        // Still redirect even if call fails
-    } finally {
         clearUser();
-        loggingOut.value = false;
         router.push("/login");
+    } catch (e: any) {
+        // The cookie is httpOnly, so only dennys can end the session. On a 401 it
+        // is already over and the interceptor redirects.
+        logoutFailed.value = e?.response?.status !== 401;
+    } finally {
+        loggingOut.value = false;
     }
 }
 </script>
@@ -132,6 +161,24 @@ async function handleLogout() {
     white-space: nowrap;
 }
 
+.password-link {
+    display: block;
+    margin-bottom: 0.75rem;
+    color: #94a3b8;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.password-link:hover {
+    color: #f1f5f9;
+}
+
+.logout-error {
+    margin-bottom: 0.75rem;
+    color: #fca5a5;
+    font-size: 0.85rem;
+}
+
 .logout-btn {
     width: 100%;
     padding: 0.5rem;
@@ -178,6 +225,10 @@ async function handleLogout() {
         overflow-x: auto;
     }
 
+    .nav-item {
+        padding: 0.65rem 0.5rem;
+    }
+
     .nav-item.active {
         border-left: none;
         box-shadow: inset 0 -3px #3b82f6;
@@ -185,6 +236,23 @@ async function handleLogout() {
 
     .user-info {
         display: none;
+    }
+
+    .sidebar-footer {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .password-link,
+    .logout-error {
+        margin-bottom: 0;
+        font-size: 0.8rem;
+        line-height: 1.2;
+    }
+
+    .password-link {
+        width: min-content;
     }
 
     .logout-btn {

@@ -1,23 +1,21 @@
-# CreateTokenDto
+# LoginDto
 
 
 ## Properties
 
 Name | Type | Description | Notes
 ------------ | ------------- | ------------- | -------------
-**name** | **string** |  | [default to undefined]
-**expiresAt** | **string** |  | [default to undefined]
-**scopes** | **string** |  | [default to undefined]
+**username** | **string** |  | [default to undefined]
+**password** | **string** |  | [default to undefined]
 
 ## Example
 
 ```typescript
-import { CreateTokenDto } from './api';
+import { LoginDto } from './api';
 
-const instance: CreateTokenDto = {
-    name,
-    expiresAt,
-    scopes,
+const instance: LoginDto = {
+    username,
+    password,
 };
 ```
 

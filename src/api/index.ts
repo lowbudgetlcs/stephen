@@ -4,7 +4,9 @@ import router from "../router";
 import { useAuth } from "../composables/useAuth";
 
 import {
-  AuthenticationApi,
+  AdminAppKeysApi,
+  AdminUsersApi,
+  AuthApi,
   EventsV1Api,
   EventGroupsV1Api,
   SeriesV1Api,
@@ -45,20 +47,41 @@ if (import.meta.env.DEV) {
   );
 }
 
-// Add this after your existing interceptors
+// A 401 means the session is gone, except from a password change, where it can
+// also mean a wrong current password. ChangePasswordView tells the two apart.
 axiosInstance.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    if (
+      err.response?.status === 401 &&
+      !err.config?.url?.endsWith("/auth/password")
+    ) {
       const { clearUser } = useAuth();
       clearUser();
       router.push("/login");
+    }
+    // An admin changed this user's roles: reload them so the page hides what
+    // dennys now refuses.
+    if (err.response?.status === 403) {
+      useAuth()
+        .loadUser()
+        .catch(() => {});
     }
     return Promise.reject(err);
   },
 );
 
-export const authApi = new AuthenticationApi(config, basePath, axiosInstance);
+export function getApiErrorMessage(err: unknown, fallback: string): string {
+  const e = err as any;
+  if (!e?.response) {
+    return "Server unreachable";
+  }
+  return e.response.data?.message ?? fallback;
+}
+
+export const authApi = new AuthApi(config, basePath, axiosInstance);
+export const adminUserApi = new AdminUsersApi(config, basePath, axiosInstance);
+export const adminKeyApi = new AdminAppKeysApi(config, basePath, axiosInstance);
 export const eventApi = new EventsV1Api(config, basePath, axiosInstance);
 export const eventGroupEventsApi = new EventGroupsV1Api(
   config,

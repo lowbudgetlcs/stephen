@@ -73,11 +73,11 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { eventApi, eventSeriesApi } from "../api";
+import { eventApi, eventSeriesApi, getApiErrorMessage } from "../api";
 import type {
     EventDto,
     TeamDto,
-    EventWithSeriesDto,
+    SeriesDto,
 } from "../dennysClient/api";
 
 const props = defineProps<{
@@ -86,7 +86,7 @@ const props = defineProps<{
 
 const event = ref<EventDto | null>(null);
 const teams = ref<TeamDto[]>([]);
-const series = ref<EventWithSeriesDto[]>([]);
+const series = ref<SeriesDto[]>([]);
 const loading = ref(true);
 const error = ref("");
 
@@ -100,9 +100,9 @@ onMounted(async () => {
         ]);
         event.value = eventRes.data;
         teams.value = teamsRes.data;
-        series.value = seriesRes.data;
-    } catch {
-        error.value = "Failed to load event data.";
+        series.value = seriesRes.data.series;
+    } catch (e: any) {
+        error.value = getApiErrorMessage(e, "Failed to load event data.");
     } finally {
         loading.value = false;
     }
